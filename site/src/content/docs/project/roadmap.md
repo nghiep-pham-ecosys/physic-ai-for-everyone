@@ -7,7 +7,7 @@ The roadmap covers 12 months, split into seven phases.
 | Phase | Weeks | Content | Status |
 | --- | --- | --- | --- |
 | P0: Foundation | 1–2 | Repository, licenses, devcontainer, CI, Starlight site, curriculum | Done (`v0.1.0`) |
-| P1: Robot Body | 3–8 | ROS 2 basics, URDF/xacro, TF, sensors, Gazebo world | In progress: [lesson 01](/physic-ai-for-everyone/lessons/01-ros2-essentials/) and [lesson 02](/physic-ai-for-everyone/lessons/02-tf2/) are ready, [lesson 03](/physic-ai-for-everyone/project/lesson-03-plan/) is planned |
+| P1: Robot Body | 3–8 | ROS 2 basics, URDF/xacro, TF, sensors, Gazebo world | In progress: [lesson 01](/physic-ai-for-everyone/lessons/01-ros2-essentials/), [lesson 02](/physic-ai-for-everyone/lessons/02-tf2/) and [lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/) are ready |
 | P2: Robot Brain: Navigation | 9–16 | Odometry, SLAM, AMCL, Nav2, behavior trees | Planned |
 | P3: Robot Eyes: Perception | 17–24 | Camera on GPU cloud, OpenCV, detection, depth, sensor fusion | Planned |
 | P4: Data & Evaluation | 25–32 | rosbag, metadata, benchmarks, failure analysis | Planned |

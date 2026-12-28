@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Lesson 03, exercise 1: pai_bot with a mast on the sensor mount.
+     The mast numbers are teaching values. They are not part of the robot. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pai_bot">
+
+  <xacro:include filename="pai_bot.urdf.xacro"/>
+
+  <xacro:property name="mast_radius" value="0.01"/>
+  <xacro:property name="mast_length" value="0.20"/>
+  <xacro:property name="mast_mass" value="0.05"/>
+
+  <link name="mast">
+    <xacro:visual_and_collision material="body_gray">
+      <origin xyz="0 0 ${mast_length/2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${mast_radius}" length="${mast_length}"/></geometry>
+    </xacro:visual_and_collision>
+    <xacro:cylinder_inertial mass="${mast_mass}" radius="${mast_radius}" length="${mast_length}">
+      <origin xyz="0 0 ${mast_length/2}" rpy="0 0 0"/>
+    </xacro:cylinder_inertial>
+  </link>
+  <joint name="mast_joint" type="fixed">
+    <parent link="sensor"/>
+    <child link="mast"/>
+    <origin xyz="0 0 ${mount_height}" rpy="0 0 0"/>
+  </joint>
+
+</robot>

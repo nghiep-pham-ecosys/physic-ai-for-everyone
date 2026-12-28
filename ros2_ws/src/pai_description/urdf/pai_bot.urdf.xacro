@@ -1,0 +1,127 @@
+<?xml version="1.0"?>
+<!-- pai_bot: a box on two drive wheels and a rear caster.
+     Meters, kilograms and radians; x forward, y left, z up.
+     The source of every number is the design note on the site: project/pai-bot-design. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pai_bot">
+
+  <xacro:include filename="inertia.xacro"/>
+
+  <!-- Design numbers. Each one is written here and nowhere else. -->
+  <xacro:property name="body_length" value="0.36"/>
+  <xacro:property name="body_width" value="0.24"/>
+  <xacro:property name="body_height" value="0.10"/>
+  <xacro:property name="body_mass" value="3.0"/>
+  <xacro:property name="body_x" value="-0.05"/>
+
+  <xacro:property name="wheel_radius" value="0.05"/>
+  <xacro:property name="wheel_thickness" value="0.03"/>
+  <xacro:property name="wheel_separation" value="0.28"/>
+  <xacro:property name="wheel_mass" value="0.2"/>
+
+  <xacro:property name="caster_radius" value="0.025"/>
+  <xacro:property name="caster_mass" value="0.1"/>
+  <xacro:property name="caster_x" value="-0.14"/>
+
+  <xacro:property name="mount_x" value="0.10"/>
+  <xacro:property name="mount_side" value="0.04"/>
+  <xacro:property name="mount_height" value="0.02"/>
+  <xacro:property name="mount_mass" value="0.05"/>
+
+  <!-- Heights that follow from them, measured from the wheel axis. -->
+  <xacro:property name="ground_z" value="${-wheel_radius}"/>
+  <xacro:property name="body_bottom_z" value="${ground_z + 2*caster_radius}"/>
+  <xacro:property name="body_top_z" value="${body_bottom_z + body_height}"/>
+
+  <material name="body_gray"><color rgba="0.6 0.6 0.65 1"/></material>
+  <material name="wheel_black"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="mount_orange"><color rgba="0.9 0.5 0.1 1"/></material>
+
+  <!-- The same shape, once to look at and once to collide with. -->
+  <xacro:macro name="visual_and_collision" params="material *origin *geometry">
+    <visual>
+      <xacro:insert_block name="origin"/>
+      <xacro:insert_block name="geometry"/>
+      <material name="${material}"/>
+    </visual>
+    <collision>
+      <xacro:insert_block name="origin"/>
+      <xacro:insert_block name="geometry"/>
+    </collision>
+  </xacro:macro>
+
+  <!-- side is 1 for left and -1 for right. The cylinder is turned to lie along y. -->
+  <xacro:macro name="wheel" params="name side">
+    <link name="${name}_link">
+      <xacro:visual_and_collision material="wheel_black">
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_thickness}"/></geometry>
+      </xacro:visual_and_collision>
+      <xacro:cylinder_inertial mass="${wheel_mass}" radius="${wheel_radius}"
+                               length="${wheel_thickness}">
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+      </xacro:cylinder_inertial>
+    </link>
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="0 ${side * wheel_separation/2} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- The root: a frame halfway between the wheel centers, with no body of its own. -->
+  <link name="base_link"/>
+
+  <link name="body_link">
+    <xacro:visual_and_collision material="body_gray">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
+    </xacro:visual_and_collision>
+    <xacro:box_inertial mass="${body_mass}" x="${body_length}" y="${body_width}"
+                        z="${body_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+  <joint name="body_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="body_link"/>
+    <origin xyz="${body_x} 0 ${body_bottom_z + body_height/2}" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:wheel name="left_wheel" side="1"/>
+  <xacro:wheel name="right_wheel" side="-1"/>
+
+  <!-- A ball that does not turn: it slides on the ground. -->
+  <link name="caster_link">
+    <xacro:visual_and_collision material="wheel_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+    </xacro:visual_and_collision>
+    <xacro:sphere_inertial mass="${caster_mass}" radius="${caster_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:sphere_inertial>
+  </link>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="${caster_x} 0 ${ground_z + caster_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- The sensor mount. Its frame lies on top of the body, under the small box. -->
+  <link name="sensor">
+    <xacro:visual_and_collision material="mount_orange">
+      <origin xyz="0 0 ${mount_height/2}" rpy="0 0 0"/>
+      <geometry><box size="${mount_side} ${mount_side} ${mount_height}"/></geometry>
+    </xacro:visual_and_collision>
+    <xacro:box_inertial mass="${mount_mass}" x="${mount_side}" y="${mount_side}"
+                        z="${mount_height}">
+      <origin xyz="0 0 ${mount_height/2}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+  <joint name="sensor_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="sensor"/>
+    <origin xyz="${mount_x} 0 ${body_top_z}" rpy="0 0 0"/>
+  </joint>
+
+</robot>

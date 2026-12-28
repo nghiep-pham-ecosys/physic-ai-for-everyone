@@ -1,11 +1,11 @@
 ---
 title: 'Plan: Lesson 03, robot description with URDF'
-description: Goals, steps, exercises and CI checks for lesson 03, before any code is written.
+description: Goals, steps, exercises and CI checks for lesson 03, as planned before the code was written.
 ---
 
-This page is a plan, not a lesson. It fixes the scope of lesson 03 before code is written. The lesson itself follows the usual four sections: Theory, Terminology, Plain-language explanation and Hands-on.
+This page is the plan that fixed the scope of lesson 03 before its code was written. The lesson itself follows the usual four sections: Theory, Terminology, Plain-language explanation and Hands-on.
 
-**Status:** planned. No code exists yet. Simulation (Gazebo) is out of scope and comes in a later P1 lesson ([Roadmap](/physic-ai-for-everyone/project/roadmap/)).
+**Status:** written. Read [Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/), and the [design note](/physic-ai-for-everyone/project/pai-bot-design/) for the numbers of the robot. The rest of this page is kept as it was planned. Simulation (Gazebo) is out of scope and comes in a later P1 lesson ([Roadmap](/physic-ai-for-everyone/project/roadmap/)).
 
 ## Goals
 
@@ -30,7 +30,7 @@ The lesson starts `pai_bot`, the project's own robot. The first description is a
 
 Frames follow [REP-103](https://www.ros.org/reps/rep-0103.html): x forward, y left, z up, meters and radians.
 
-**Every number is OPEN:** body size, wheel radius, wheel separation, masses and the sensor pose. They need one design decision, recorded before the code, and every value must come from that decision. The plan does not guess them.
+**Every number was OPEN when this plan was written** (they are now in the [design note](/physic-ai-for-everyone/project/pai-bot-design/)): body size, wheel radius, wheel separation, masses and the sensor pose. They need one design decision, recorded before the code, and every value must come from that decision. The plan does not guess them.
 
 ## Steps (Hands-on outline)
 

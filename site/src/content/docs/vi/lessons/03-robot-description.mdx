@@ -1,0 +1,217 @@
+---
+title: 'Bài 03: Mô tả robot bằng URDF và xacro'
+description: Link, joint và quán tính, mỗi con số nằm một chỗ, và cách bản mô tả robot trở thành các frame.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import twoLinks from '../../../../../../ros2_ws/src/pai_description/urdf/two_links.urdf?raw';
+import inertia from '../../../../../../ros2_ws/src/pai_description/urdf/inertia.xacro?raw';
+import paiBot from '../../../../../../ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro?raw';
+import launchFile from '../../../../../../ros2_ws/src/pai_description/launch/description.launch.py?raw';
+import wheelJointPublisher from '../../../../../../ros2_ws/src/pai_description/pai_description/wheel_joint_publisher.py?raw';
+
+**Sau bài này bạn có thể** giải thích link và joint, biết joint nào chuyển động, viết bản mô tả bằng xacro, phát nó bằng `robot_state_publisher`, và kiểm tra không cần GUI.
+
+**Bạn cần** học xong [Bài 01](/physic-ai-for-everyone/vi/lessons/01-ros2-essentials/) và [Bài 02](/physic-ai-for-everyone/vi/lessons/02-tf2/). Không cần GPU.
+
+## Lý thuyết
+
+**Vì sao cần bản mô tả.** Ở bài 02, chúng ta gõ từng transform bằng tay. Robot có nhiều bộ phận, và các chương trình khác còn cần biết hình dạng và khối lượng của chúng. URDF gom tất cả vào một file XML. ([Hướng dẫn URDF](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html))
+
+**Link.** Một link là một bộ phận cứng. Link có thể có ba khối ([link](https://wiki.ros.org/urdf/XML/link)):
+
+| Khối | Trả lời câu hỏi | Dùng để |
+| --- | --- | --- |
+| `visual` | Trông nó thế nào? | Vẽ robot |
+| `collision` | Nó chạm vào vật khác ở đâu? | Tính va chạm trong trình mô phỏng |
+| `inertial` | Nó nặng bao nhiêu, khối lượng phân bố ra sao? | Tính chuyển động trong trình mô phỏng |
+
+**Joint.** Joint nối một link parent với một link child, và cho biết child nằm ở đâu. Loại joint cho biết child chuyển động thế nào ([joint](https://wiki.ros.org/urdf/XML/joint)):
+
+| Loại | Chuyển động |
+| --- | --- |
+| `fixed` | Không chuyển động |
+| `continuous` | Quay quanh một trục, không giới hạn: bánh xe |
+| `revolute` | Quay quanh một trục, giữa hai giới hạn: khuỷu tay |
+| `prismatic` | Trượt dọc một trục, giữa hai giới hạn: ngăn kéo |
+| `planar` | Di chuyển trong một mặt phẳng |
+| `floating` | Di chuyển tự do theo cả sáu hướng |
+
+**Một cây duy nhất.** Link và joint tạo thành cây có [đúng một link gốc](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Building-a-Visual-Robot-Model-with-URDF-from-Scratch.html). Quy tắc này giống hệt TF: mọi frame trừ gốc có đúng một parent.
+
+**Quán tính.** Khối lượng cho biết đẩy một bộ phận khó đến mức nào. Quán tính cho biết xoay nó khó đến mức nào, và phụ thuộc vào hình dạng. Với một khối đặc có khối lượng `m`, tính quanh tâm của nó ([bảng công thức](https://en.wikipedia.org/wiki/List_of_moments_of_inertia), được [hướng dẫn URDF](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Adding-Physical-and-Collision-Properties-to-a-URDF-Model.html) khuyên dùng):
+
+```text
+hộp x, y, z:            Ixx = m (y² + z²) / 12    (hai trục kia tương tự)
+trụ r, dài l:           Izz = m r² / 2            Ixx = Iyy = m (3 r² + l²) / 12
+cầu r:                  Ixx = Iyy = Izz = 2 m r² / 5
+```
+
+Bài này chưa có gì dùng đến quán tính. Trình mô phỏng thì có: mọi link được mô phỏng đều cần nó, và giá trị gần bằng 0 có thể làm mô hình robot sụp đổ. ([thuộc tính vật lý](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Adding-Physical-and-Collision-Properties-to-a-URDF-Model.html))
+
+**xacro.** URDF thuần lặp lại nhiều: bán kính bánh xe xuất hiện ở phần vẽ, phần va chạm và phần quán tính, cho cả hai bánh. xacro thêm số có tên, phép tính và macro, rồi khai triển thành URDF thuần. ([Dùng xacro](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Using-Xacro-to-Clean-Up-a-URDF-File.html))
+
+**Từ bản mô tả đến frame.** `robot_state_publisher` đọc URDF và phát các frame. Joint cố định được phát lên `/tf_static` một lần. Joint chuyển động được phát lên `/tf` mỗi khi có message trên `joint_states` cho biết vị trí của chúng. ([robot_state_publisher](https://github.com/ros/robot_state_publisher/blob/jazzy/README.md))
+
+## Thuật ngữ
+
+| Thuật ngữ | Ý nghĩa |
+| --- | --- |
+| URDF | Định dạng XML dùng để mô tả robot |
+| Link | Một bộ phận cứng của robot |
+| Joint | Chỗ nối giữa link parent và link child |
+| Link gốc (root) | Link duy nhất không có parent; ở đây là `base_link` |
+| Visual / collision | Hình dạng để vẽ / hình dạng để tính va chạm |
+| Inertial | Khối lượng, khối tâm và quán tính của một link |
+| Khối tâm | Điểm mà tại đó trọng lượng của một bộ phận, hoặc của cả robot, cân bằng |
+| xacro | Ngôn ngữ macro, khai triển thành URDF |
+| Property | Một giá trị có tên trong xacro |
+| Macro | Một đoạn XML có tên, xacro có thể lặp lại với giá trị khác |
+| Joint state | Vị trí và vận tốc của các joint tại một thời điểm |
+| Caster | Điểm tựa nhỏ chịu tải nhưng không tạo lực kéo |
+
+## Giải thích dễ hiểu
+
+File URDF giống tờ hướng dẫn trong thùng nội thất tự lắp. Link là danh sách bộ phận, kèm kích thước và khối lượng. Joint là các bước lắp: bộ phận này đặt ở đây, trên bộ phận kia, và được dán chặt hoặc quay tự do.
+
+xacro vẫn là tờ hướng dẫn đó, nhưng do một người ghét lặp lại viết ra. "Làm hai bánh như thế này, một trái một phải" thay cho hai trang giấy. Nếu bánh xe to hơn, chỉ một con số phải đổi, không phải sáu.
+
+`robot_state_publisher` là người đọc tờ hướng dẫn và báo cho mọi người biết từng bộ phận đang ở đâu. Bộ phận dán chặt thì chỉ cần báo một lần. Với bánh xe, người đó phải hỏi đi hỏi lại "bạn đã quay được bao nhiêu?". Phải có ai trả lời, và đó là việc của node nhỏ do chúng ta viết.
+
+Vì sao thân xe không đặt cân giữa hai bánh? Hãy nghĩ đến chiếc xe cút kít bị dừng đột ngột: hàng hóa muốn đi tiếp và lật qua bánh xe. Dời hàng về sau thì tránh được. [Bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/) (tiếng Anh) có các con số.
+
+## Thực hành
+
+### 1. Chạy bài hoàn chỉnh
+
+```bash
+just lesson 03
+```
+
+Bạn sẽ thấy:
+
+```text
+--- 1/4 expand the xacro file
+links: 6, joints: 5
+--- 2/4 tree
+found base_link body_link left_wheel_link right_wheel_link caster_link sensor
+--- 3/4 fixed transform base_link -> sensor
+- Translation: [0.100, 0.000, 0.100]
+--- 4/4 moving transform base_link -> left_wheel_link
+- Translation: [0.000, 0.140, 0.000]
+- Rotation: in Quaternion (xyzw) [0.000, -0.133, 0.000, 0.991]
+- Rotation: in Quaternion (xyzw) [0.000, 0.359, 0.000, 0.933]
+- Rotation: in Quaternion (xyzw) [0.000, 0.762, 0.000, 0.647]
+PASS: lesson 03
+```
+
+Ba phép quay phụ thuộc thời gian nên của bạn sẽ khác. Hai vị trí thì không đổi.
+
+### 2. Đọc một file URDF thuần
+
+<Code code={twoLinks} lang="xml" title="ros2_ws/src/pai_description/urdf/two_links.urdf" />
+
+File có hai link và một joint cố định. Joint đặt thân xe lùi 0.05 m và cao hơn 0.05 m so với `base_link`. Các số này lấy từ bản ghi thiết kế.
+
+Hãy phát file này thay cho robot đầy đủ, rồi xem frame mà nó tạo ra:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_description description.launch.py model:=ros2_ws/src/pai_description/urdf/two_links.urdf
+```
+
+Ở terminal thứ hai:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 run tf2_ros tf2_echo base_link body_link
+```
+
+Kết quả là `Translation: [-0.050, 0.000, 0.050]`. Bạn không phải viết dòng code nào để phát transform.
+
+### 3. Thêm thuộc tính vật lý
+
+<Code code={inertia} lang="xml" title="ros2_ws/src/pai_description/urdf/inertia.xacro" />
+
+Đây là ba công thức ở phần lý thuyết, viết thành macro. URDF vẽ hình trụ dọc theo trục z của nó, nên `Izz` là mô-men quanh trục bánh xe. Macro bánh xe ở bước sau xoay cả hình dạng lẫn quán tính, với cùng một `rpy`.
+
+### 4. Đọc robot
+
+<Code code={paiBot} lang="xml" title="ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro" />
+
+Hãy đọc theo thứ tự này:
+
+- **Property.** Mỗi số thiết kế được viết đúng một lần. Các độ cao bên dưới được tính ra.
+- **Macro `wheel`.** Viết một lần, dùng hai lần, với `side` là 1 hoặc -1.
+- **`base_link`.** Link này không có khối lượng, vì bộ đọc URDF [cảnh báo khi link gốc có quán tính](https://github.com/ros/kdl_parser/blob/jazzy/kdl_parser/src/kdl_parser.cpp). Thân xe là một link riêng.
+- **Trục bánh xe.** Trục là `0 1 0`, nên góc dương làm robot lăn về phía trước.
+
+Khai triển file để xem ROS nhận được gì:
+
+```bash
+xacro ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro
+```
+
+Kết quả không còn property hay macro nào, và cả hai bánh đều được viết ra đầy đủ.
+
+### 5. Đọc launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_description/launch/description.launch.py" />
+
+`Command` chạy `xacro` khi launch file khởi động, và kết quả trở thành parameter `robot_description`. Node cũng phát đoạn văn bản đó lên topic `/robot_description` để chương trình khác đọc được.
+
+### 6. Làm bánh xe quay
+
+<Code code={wheelJointPublisher} lang="python" title="ros2_ws/src/pai_description/pai_description/wheel_joint_publisher.py" />
+
+Message [`JointState`](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/JointState.msg) có danh sách tên joint, cùng danh sách vị trí và vận tốc theo đúng thứ tự đó. Ở đây không có gì đẩy robot đi; node chỉ báo rằng bánh xe đang quay. Ở bài 04, bánh xe mô phỏng sẽ cho câu trả lời thật.
+
+Node gửi 10 message mỗi giây. Mặc định, `robot_state_publisher` chỉ phát lại tối đa 20 lần mỗi giây, nên gửi nhanh hơn chỉ phí công. Parameter `rate_hz` nhận giá trị từ 1 đến 50.
+
+### 7. Xem cây frame
+
+Khởi động robot đầy đủ ở một terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_description description.launch.py
+```
+
+Ở terminal thứ hai:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 run tf2_ros tf2_echo base_link left_wheel_link
+ros2 run tf2_tools view_frames
+```
+
+Giờ hãy xem khi thiếu câu trả lời thì sao. Cứ để launch file chạy, chỉ dừng node của chúng ta, rồi xem lại:
+
+```bash
+pkill -INT -f wheel_joint_publisher
+ros2 run tf2_tools view_frames
+```
+
+`view_frames` vẫn có thân xe, caster và cảm biến, nhưng hai bánh xe đã biến mất.
+
+RViz có thể vẽ robot, nhưng cần màn hình và bài học không phụ thuộc vào nó.
+
+### 8. Chạy test
+
+```bash
+just test
+```
+
+Package kiểm tra bản mô tả theo bốn cách: cây hợp lệ, quán tính khớp với hình dạng, các số khớp với bản ghi thiết kế, và launch file thật sự phát robot. Test quán tính không chép lại công thức. Nó cộng dồn từng điểm của mỗi hình rồi so sánh kết quả.
+
+### Bài tập
+
+Có ba bài tập trong `lessons/03-robot-description/exercises.md`, lời giải ở `solutions.md`. Ở bài tập 2, bạn cố ý làm hỏng robot. Các công cụ không phản ứng giống nhau với mọi lỗi.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Thiếu frame của bánh xe | Không có gì phát `joint_states`, hoặc tên joint không khớp | So `ros2 topic echo /joint_states` với các joint trong file |
+| Không tìm thấy file mới trong `urdf/` | Chưa build lại workspace sau khi thêm file | `just build` |
+| `robot_state_publisher` dừng ngay khi khởi động | Cây bị hỏng | Đọc thông báo, rồi tìm joint được nêu tên |
