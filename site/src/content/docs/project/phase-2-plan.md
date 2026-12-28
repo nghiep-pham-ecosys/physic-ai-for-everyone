@@ -5,7 +5,7 @@ description: The six lessons of phase 2, the checks they need, and what SLAM, AM
 
 This page plans phase 2 of the [roadmap](/physic-ai-for-everyone/project/roadmap/) before any lesson is written. The order and the tolerances come from a check that we ran first: SLAM, localization and Nav2 with `pai_bot` in the world of [lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/), without a graphics card.
 
-**Status:** planned. Numbers marked **[A]** need the approval of the maintainer. They are proposals until then.
+**Status:** planned. The maintainer approved the numbers marked **[A]** on 2026-12-28. If a lesson shows that one of them is wrong, it needs a new approval.
 
 ## The lessons in order
 
