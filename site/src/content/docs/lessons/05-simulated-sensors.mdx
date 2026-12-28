@@ -4,6 +4,9 @@ description: What an IMU and a 2D lidar measure, sensor frames, noise, time stam
 ---
 
 import { Code } from '@astrojs/starlight/components';
+import Recording from '../../../components/Recording.astro';
+import video from '../../../assets/recordings/lesson-05.mp4';
+import still from '../../../assets/recordings/lesson-05.jpg';
 import robot from '../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro?raw';
 import launchFile from '../../../../../ros2_ws/src/pai_bringup/launch/sensors.launch.py?raw';
 import scan from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/scan.py?raw';
@@ -24,6 +27,14 @@ angle = angle_min + i · angle_increment
 ```
 
 Zero is straight ahead and angles grow to the left.
+
+<Recording
+  video={video}
+  still={still}
+  description="Video of the simulation, seen from above and behind. pai_bot turns left once around on the spot. Thin yellow lines go from its lidar to a red box, a blue cylinder and a long wall, and end in yellow points. The points form a line at one height on each obstacle. They stay on the obstacles while the robot turns."
+>
+  One scan is all the yellow points at one moment. The robot turns, but the points stay on the obstacles. We drew the points and the rays on top of the recorded picture, at the places that follow from the recorded `/scan` and the true pose of the robot. A ray that hit nothing is not drawn. The points shake a little: that is the noise of the lidar. The video plays at real speed: 1 s of video is 1 s of simulation time. For the recording only, we added a camera and shadows to the world.
+</Recording>
 
 **Not every range is a distance.** [REP-117](https://www.ros.org/reps/rep-0117.html) gives three special values a meaning:
 

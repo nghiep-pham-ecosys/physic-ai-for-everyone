@@ -1,0 +1,56 @@
+---
+// A recording of the simulation, with a caption (the slot) and a text description.
+// It starts by itself only for readers who have not asked their system for reduced motion.
+// Everybody else, and everybody without JavaScript, sees the still picture and a play button.
+interface Props {
+  video: string;
+  still: ImageMetadata;
+  /** What the video shows, for readers who cannot see it. */
+  description: string;
+}
+const { video, still, description } = Astro.props;
+---
+
+<figure>
+  <video
+    src={video}
+    poster={still.src}
+    width={still.width}
+    height={still.height}
+    aria-label={description}
+    controls
+    loop
+    muted
+    playsinline
+    preload="none"
+    data-recording></video>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  figcaption {
+    margin-top: 0.5rem;
+    font-size: var(--sl-text-sm);
+  }
+</style>
+
+<script>
+  // Start a recording when it first comes into view, and load it only then.
+  const starter = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      starter.unobserve(target);
+      // A browser may refuse, for example to save power. The play button is still there.
+      (target as HTMLVideoElement).play().catch(() => {});
+    }
+  }, { threshold: 0.5 });
+
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    document.querySelectorAll('video[data-recording]').forEach((video) => starter.observe(video));
+  }
+</script>

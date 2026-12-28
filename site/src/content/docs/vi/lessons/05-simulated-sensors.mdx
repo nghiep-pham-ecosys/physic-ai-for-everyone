@@ -4,6 +4,9 @@ description: IMU và lidar 2D đo gì, frame của cảm biến, nhiễu, mốc 
 ---
 
 import { Code } from '@astrojs/starlight/components';
+import Recording from '../../../../components/Recording.astro';
+import video from '../../../../assets/recordings/lesson-05.mp4';
+import still from '../../../../assets/recordings/lesson-05.jpg';
 import robot from '../../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro?raw';
 import launchFile from '../../../../../../ros2_ws/src/pai_bringup/launch/sensors.launch.py?raw';
 import scan from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/scan.py?raw';
@@ -24,6 +27,14 @@ góc = angle_min + i · angle_increment
 ```
 
 Góc 0 là thẳng phía trước, và góc tăng về bên trái.
+
+<Recording
+  video={video}
+  still={still}
+  description="Video mô phỏng, nhìn từ trên cao và từ phía sau. pai_bot quay trái đúng một vòng tại chỗ. Các đường mảnh màu vàng đi từ lidar của robot đến một cái hộp đỏ, một hình trụ xanh dương và một bức tường dài, và kết thúc ở các điểm màu vàng. Trên mỗi vật cản, các điểm xếp thành một đường ở cùng một độ cao. Chúng nằm yên trên vật cản trong khi robot quay."
+>
+  Một lượt quét là toàn bộ các điểm vàng tại một thời điểm. Robot quay, nhưng các điểm vẫn nằm trên vật cản. Chúng tôi vẽ các điểm và các tia lên trên hình đã ghi, tại những vị trí tính từ `/scan` đã ghi và vị trí, hướng thật của robot. Tia không gặp vật nào thì không được vẽ. Các điểm hơi rung: đó là nhiễu của lidar. Video phát đúng tốc độ thật: 1 s video là 1 s thời gian mô phỏng. Chỉ để ghi hình, chúng tôi thêm một camera và bóng đổ vào thế giới.
+</Recording>
 
 **Không phải giá trị nào cũng là khoảng cách.** [REP-117](https://www.ros.org/reps/rep-0117.html) quy định ý nghĩa cho ba giá trị đặc biệt:
 
