@@ -29,7 +29,7 @@ export default defineConfig({
         {
           label: 'P1: Robot Body',
           translations: { vi: 'P1: Thân robot' },
-          items: ['lessons/01-ros2-essentials', 'lessons/02-tf2'],
+          items: ['lessons/01-ros2-essentials', 'lessons/02-tf2', 'lessons/03-robot-description'],
         },
         {
           label: 'Reference',
@@ -39,7 +39,7 @@ export default defineConfig({
         {
           label: 'Project',
           translations: { vi: 'Dự án' },
-          items: ['project/roadmap', 'project/lesson-03-plan'],
+          items: ['project/roadmap', 'project/pai-bot-design', 'project/lesson-03-plan'],
         },
       ],
     }),

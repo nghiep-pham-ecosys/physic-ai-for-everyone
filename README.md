@@ -22,21 +22,21 @@ The site in `site/` is built and deployed to GitHub Pages by
 
 ### Status
 
-**Phase 0 is done (`v0.1.0`). Phase 1 (Robot Body) is in progress**, with two
+**Phase 0 is done (`v0.1.0`). Phase 1 (Robot Body) is in progress**, with three
 lessons on the site in English and Vietnamese:
 
 | Lesson | What it teaches | What is tested |
 | --- | --- | --- |
 | 01: ROS 2 essentials ([page](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/lessons/01-ros2-essentials/), [folder](lessons/01-ros2-essentials/)) | Nodes, topics, services, parameters, launch files and colcon, with a publisher and a subscriber in Python | Beat-counting logic, launch file, solutions of the code exercises (5 to 7) |
 | 02: Coordinate frames and TF2 ([page](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/lessons/02-tf2/), [folder](lessons/02-tf2/)) | Rigid transforms, the REP-105 frames, static and dynamic transforms, lookups and the TF tree | 2D transform math, and tf2 against the same transforms composed by hand; the exercises have written solutions only |
+| 03: Robot description with URDF and xacro ([page](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/lessons/03-robot-description/), [folder](lessons/03-robot-description/)) | Links, joints and inertia, xacro, `robot_state_publisher` and joint states, with the first description of the course robot `pai_bot` | The link tree, masses and inertia, every number against the [design note](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/pai-bot-design/), the launch file, solutions of exercises 1 and 3 |
 
 On every pull request and every push to `main`, the `ci-ros` workflow builds the
-development image and runs `just build`, `just test`, `just lesson 01` and
-`just lesson 02` in it, without a GUI.
+development image and runs `just build`, `just test` and `just lesson 01`
+to `just lesson 03` in it, without a GUI.
 
-Lesson 03 (robot description with URDF) has a
-[plan](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/lesson-03-plan/) but no code yet. Simulation in Gazebo has not
-started. The [roadmap](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/roadmap/) shows every phase.
+Next is lesson 04. Simulation in Gazebo has not started. The
+[roadmap](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/roadmap/) shows every phase.
 
 ### What is in this repository
 
@@ -52,7 +52,7 @@ started. The [roadmap](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyo
 | `docker/`, `.devcontainer/` | CPU development image and VS Code devcontainer |
 | `justfile` | Task runner: `just build`, `just test`, `just lesson NN`, `just clean`, `just site-dev`, `just site-build` |
 | `lessons/` | One folder per lesson: overview, exercises, solutions and `run.sh`, the headless check |
-| `ros2_ws/` | ROS 2 workspace: `pai_basics` (code and tests of lessons 01 and 02) and `pai_bringup` (still empty) |
+| `ros2_ws/` | ROS 2 workspace: `pai_basics` (code and tests of lessons 01 and 02), `pai_description` (the robot `pai_bot`, lesson 03) and `pai_bringup` (still empty) |
 | `site/` | Astro Starlight website (EN/VI) |
 
 ### Setup
@@ -109,22 +109,21 @@ Site trong `site/` được build và deploy lên GitHub Pages bởi
 
 ### Trạng thái
 
-**Phase 0 đã xong (`v0.1.0`). Phase 1 (Thân robot) đang làm**, với hai bài học
+**Phase 0 đã xong (`v0.1.0`). Phase 1 (Thân robot) đang làm**, với ba bài học
 trên site bằng tiếng Anh và tiếng Việt:
 
 | Bài | Dạy gì | Phần nào có test |
 | --- | --- | --- |
 | 01: Nền tảng ROS 2 ([trang](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/lessons/01-ros2-essentials/), [thư mục](lessons/01-ros2-essentials/)) | Node, topic, service, parameter, launch file và colcon, với một publisher và một subscriber bằng Python | Phần đếm nhịp, launch file, lời giải các bài tập viết code (5 đến 7) |
 | 02: Hệ tọa độ và TF2 ([trang](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/lessons/02-tf2/), [thư mục](lessons/02-tf2/)) | Phép biến đổi cứng, các frame theo REP-105, transform tĩnh và động, tra cứu transform và cây TF | Phép biến đổi 2D, và tf2 so với cùng các phép biến đổi ghép bằng tay; bài tập chỉ có lời giải viết |
+| 03: Mô tả robot bằng URDF và xacro ([trang](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/lessons/03-robot-description/), [thư mục](lessons/03-robot-description/)) | Link, joint và quán tính, xacro, `robot_state_publisher` và joint state, với bản mô tả đầu tiên của robot khóa học `pai_bot` | Cây link, khối lượng và quán tính, mọi con số so với [bản ghi thiết kế](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/pai-bot-design/) (tiếng Anh), launch file, lời giải bài tập 1 và 3 |
 
 Ở mỗi pull request và mỗi lần push lên `main`, workflow `ci-ros` build image phát
-triển rồi chạy `just build`, `just test`, `just lesson 01` và `just lesson 02`
+triển rồi chạy `just build`, `just test` và `just lesson 01` đến `just lesson 03`
 trong đó, không cần GUI.
 
-Bài 03 (mô tả robot bằng URDF) đã có
-[kế hoạch](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/lesson-03-plan/) (tiếng Anh) nhưng chưa có code. Phần mô
-phỏng trong Gazebo chưa bắt đầu. [Lộ trình](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/project/roadmap/) cho biết mọi
-giai đoạn.
+Tiếp theo là bài 04. Phần mô phỏng trong Gazebo chưa bắt đầu.
+[Lộ trình](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/project/roadmap/) cho biết mọi giai đoạn.
 
 ### Repo này có gì
 
@@ -140,7 +139,7 @@ giai đoạn.
 | `docker/`, `.devcontainer/` | Image phát triển CPU và devcontainer cho VS Code |
 | `justfile` | Công cụ chạy lệnh: `just build`, `just test`, `just lesson NN`, `just clean`, `just site-dev`, `just site-build` |
 | `lessons/` | Mỗi bài một thư mục: tổng quan, bài tập, lời giải và `run.sh`, phần kiểm tra không cần GUI |
-| `ros2_ws/` | Workspace ROS 2: `pai_basics` (code và test của bài 01 và 02) và `pai_bringup` (còn trống) |
+| `ros2_ws/` | Workspace ROS 2: `pai_basics` (code và test của bài 01 và 02), `pai_description` (robot `pai_bot`, bài 03) và `pai_bringup` (còn trống) |
 | `site/` | Website Astro Starlight (EN/VI) |
 
 ### Cài đặt

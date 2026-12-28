@@ -1,0 +1,217 @@
+---
+title: 'Lesson 03: Robot description with URDF and xacro'
+description: Links, joints and inertia, one number in one place, and how a robot description becomes frames.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import twoLinks from '../../../../../ros2_ws/src/pai_description/urdf/two_links.urdf?raw';
+import inertia from '../../../../../ros2_ws/src/pai_description/urdf/inertia.xacro?raw';
+import paiBot from '../../../../../ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro?raw';
+import launchFile from '../../../../../ros2_ws/src/pai_description/launch/description.launch.py?raw';
+import wheelJointPublisher from '../../../../../ros2_ws/src/pai_description/pai_description/wheel_joint_publisher.py?raw';
+
+**After this lesson you can** explain links and joints, tell which joints move, write a description with xacro, publish it with `robot_state_publisher`, and check it without a GUI.
+
+**You need** [Lesson 01](/physic-ai-for-everyone/lessons/01-ros2-essentials/) and [Lesson 02](/physic-ai-for-everyone/lessons/02-tf2/). No GPU.
+
+## Theory
+
+**Why a description.** In lesson 02 we typed each transform by hand. A robot has many parts, and other programs need their shapes and masses too. URDF puts all of this in one XML file. ([URDF tutorials](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/URDF-Main.html))
+
+**Links.** A link is one rigid part. It can have three blocks ([link](https://wiki.ros.org/urdf/XML/link)):
+
+| Block | Answers | Used for |
+| --- | --- | --- |
+| `visual` | What does it look like? | Drawing the robot |
+| `collision` | Where does it touch things? | Contact in a simulator |
+| `inertial` | How heavy is it, and how is that mass spread? | Motion in a simulator |
+
+**Joints.** A joint connects a parent link to a child link, and says where the child sits. Its type says how the child can move ([joint](https://wiki.ros.org/urdf/XML/joint)):
+
+| Type | Movement |
+| --- | --- |
+| `fixed` | None |
+| `continuous` | Turns about an axis, without limits: a wheel |
+| `revolute` | Turns about an axis, between two limits: an elbow |
+| `prismatic` | Slides along an axis, between two limits: a drawer |
+| `planar` | Moves in a plane |
+| `floating` | Moves freely in all six directions |
+
+**One tree.** Links and joints form a tree with [one root link](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Building-a-Visual-Robot-Model-with-URDF-from-Scratch.html). This is the same rule as in TF: every frame except the root has exactly one parent.
+
+**Inertia.** Mass says how hard it is to push a part. Inertia says how hard it is to turn it, and it depends on the shape. For a solid shape of mass `m`, about its center ([list of formulas](https://en.wikipedia.org/wiki/List_of_moments_of_inertia), which the [URDF tutorial](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Adding-Physical-and-Collision-Properties-to-a-URDF-Model.html) recommends):
+
+```text
+box x, y, z:            Ixx = m (y² + z²) / 12    (the others in the same way)
+cylinder r, length l:   Izz = m r² / 2            Ixx = Iyy = m (3 r² + l²) / 12
+sphere r:               Ixx = Iyy = Izz = 2 m r² / 5
+```
+
+Nothing in this lesson uses the inertia yet. A simulator does: every simulated link needs it, and values near zero can make the robot model collapse. ([physical properties](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Adding-Physical-and-Collision-Properties-to-a-URDF-Model.html))
+
+**xacro.** Plain URDF repeats itself: a wheel radius appears in the drawing, in the collision shape and in the inertia, for two wheels. xacro adds named numbers, math and macros, and expands to plain URDF. ([Using xacro](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/URDF/Using-Xacro-to-Clean-Up-a-URDF-File.html))
+
+**From description to frames.** `robot_state_publisher` reads the URDF and publishes the frames. Fixed joints go to `/tf_static` once. Movable joints go to `/tf` each time a message on `joint_states` gives their position. ([robot_state_publisher](https://github.com/ros/robot_state_publisher/blob/jazzy/README.md))
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| URDF | The XML format that describes a robot |
+| Link | One rigid part of the robot |
+| Joint | The connection between a parent link and a child link |
+| Root link | The only link with no parent; here `base_link` |
+| Visual / collision | The shape to draw / the shape to touch |
+| Inertial | Mass, center of mass and inertia of a link |
+| Center of mass | The point where the weight of a part, or of the robot, balances |
+| xacro | A macro language that expands to URDF |
+| Property | A named value in xacro |
+| Macro | A named piece of XML that xacro can repeat with other values |
+| Joint state | The position and speed of the joints at one moment |
+| Caster | A small support that carries weight but does not drive |
+
+## Plain-language explanation
+
+A URDF file is like the sheet that comes with flat-pack furniture. The links are the list of parts, with sizes and weights. The joints are the steps: this part goes here, on that part, and it is either glued or free to turn.
+
+xacro is the same sheet written by someone who hates repeating themselves. "Make two wheels like this, one left and one right" replaces two pages. If the wheel grows, one number changes, not six.
+
+`robot_state_publisher` is the person who reads the sheet and tells everybody where each part is. The glued parts it announces once. For the wheels it has to ask "how far have you turned?" again and again. Someone must answer, and that is the job of our small node.
+
+Why is the body not centered on the wheels? Think of a wheelbarrow that you stop suddenly: the load wants to keep going and tips over the wheel. Moving the load back prevents that. The [design note](/physic-ai-for-everyone/project/pai-bot-design/) has the numbers.
+
+## Hands-on
+
+### 1. Run the finished lesson
+
+```bash
+just lesson 03
+```
+
+You should see:
+
+```text
+--- 1/4 expand the xacro file
+links: 6, joints: 5
+--- 2/4 tree
+found base_link body_link left_wheel_link right_wheel_link caster_link sensor
+--- 3/4 fixed transform base_link -> sensor
+- Translation: [0.100, 0.000, 0.100]
+--- 4/4 moving transform base_link -> left_wheel_link
+- Translation: [0.000, 0.140, 0.000]
+- Rotation: in Quaternion (xyzw) [0.000, -0.133, 0.000, 0.991]
+- Rotation: in Quaternion (xyzw) [0.000, 0.359, 0.000, 0.933]
+- Rotation: in Quaternion (xyzw) [0.000, 0.762, 0.000, 0.647]
+PASS: lesson 03
+```
+
+The three rotations depend on timing, so yours will differ. The two translations will not.
+
+### 2. Read a plain URDF
+
+<Code code={twoLinks} lang="xml" title="ros2_ws/src/pai_description/urdf/two_links.urdf" />
+
+There are two links and one fixed joint. The joint places the body 0.05 m behind and 0.05 m above `base_link`. Those numbers come from the design note.
+
+Publish this file instead of the full robot, and look at the frame it creates:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_description description.launch.py model:=ros2_ws/src/pai_description/urdf/two_links.urdf
+```
+
+In a second terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 run tf2_ros tf2_echo base_link body_link
+```
+
+It shows `Translation: [-0.050, 0.000, 0.050]`. You wrote no code that publishes a transform.
+
+### 3. Add physical properties
+
+<Code code={inertia} lang="xml" title="ros2_ws/src/pai_description/urdf/inertia.xacro" />
+
+These are the three formulas from the theory section, as macros. URDF draws a cylinder along its z axis, so `Izz` is the moment about the axle. The wheel macro in the next step turns the shape and its inertia together, with the same `rpy`.
+
+### 4. Read the robot
+
+<Code code={paiBot} lang="xml" title="ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro" />
+
+Read it in this order:
+
+- **Properties.** Each design number is written once. The heights below them are computed.
+- **The `wheel` macro.** It is written once and used twice, with `side` as 1 or -1.
+- **`base_link`.** It has no mass, because the parser [warns about a root link with inertia](https://github.com/ros/kdl_parser/blob/jazzy/kdl_parser/src/kdl_parser.cpp). The body is a separate link.
+- **The wheel axis.** It is `0 1 0`, so a positive angle rolls the robot forward.
+
+Expand the file to see what ROS receives:
+
+```bash
+xacro ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro
+```
+
+The output has no properties and no macros left, and both wheels are written out in full.
+
+### 5. Read the launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_description/launch/description.launch.py" />
+
+`Command` runs `xacro` when the launch file starts, and its output becomes the parameter `robot_description`. The node also publishes that text on the topic `/robot_description`, so that other programs can read it.
+
+### 6. Make the wheels turn
+
+<Code code={wheelJointPublisher} lang="python" title="ros2_ws/src/pai_description/pai_description/wheel_joint_publisher.py" />
+
+A [`JointState`](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/JointState.msg) message has a list of joint names, and lists of positions and velocities in the same order. Nothing here drives the robot; the node only claims that the wheels turn. In lesson 04 the simulated wheels give the real answer.
+
+It sends 10 messages per second. `robot_state_publisher` passes on at most 20 per second by default, so a faster node would only waste work. The parameter `rate_hz` accepts values from 1 to 50.
+
+### 7. Inspect the tree
+
+Start the full robot in one terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_description description.launch.py
+```
+
+In a second terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 run tf2_ros tf2_echo base_link left_wheel_link
+ros2 run tf2_tools view_frames
+```
+
+Now see what a missing answer looks like. Leave the launch file running, stop only our node, and look again:
+
+```bash
+pkill -INT -f wheel_joint_publisher
+ros2 run tf2_tools view_frames
+```
+
+`view_frames` still shows the body, the caster and the sensor, but the two wheels are gone.
+
+RViz can draw the robot, but it needs a screen and the lesson does not depend on it.
+
+### 8. Run the tests
+
+```bash
+just test
+```
+
+The package tests the description in four ways: the tree is valid, the inertia matches the shape, the numbers match the design note, and the launch file really publishes the robot. The inertia test does not repeat the formulas. It adds up each shape point by point and compares the result.
+
+### Exercises
+
+Three exercises are in `lessons/03-robot-description/exercises.md`, with answers in `solutions.md`. In exercise 2 you break the robot on purpose. The tools do not react to every mistake in the same way.
+
+## Common problems
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The wheel frames are missing | Nothing publishes `joint_states`, or the joint names differ | Compare `ros2 topic echo /joint_states` with the joints in the file |
+| A new file in `urdf/` is not found | The workspace was not built after you added it | `just build` |
+| `robot_state_publisher` stops at startup | The tree is broken | Read its message, then find the joint it names |
