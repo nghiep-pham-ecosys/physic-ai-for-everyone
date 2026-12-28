@@ -5,7 +5,7 @@ description: Sáu bài của giai đoạn 2, các phép kiểm tra cần có, v�
 
 Trang này lên kế hoạch cho giai đoạn 2 của [lộ trình](/physic-ai-for-everyone/vi/project/roadmap/) trước khi viết bài nào. Thứ tự bài và các dung sai lấy từ một lần kiểm tra làm trước: SLAM, định vị và Nav2 với `pai_bot` trong thế giới của [bài 05](/physic-ai-for-everyone/vi/lessons/05-simulated-sensors/), không có card đồ họa.
 
-**Trạng thái:** đã lên kế hoạch. Con số có dấu **[A]** cần người phụ trách dự án duyệt. Trước khi duyệt, chúng chỉ là đề xuất.
+**Trạng thái:** đã lên kế hoạch. Người phụ trách dự án đã duyệt các con số có dấu **[A]** ngày 2026-12-28. Nếu bài học cho thấy số nào sai thì phải duyệt lại số đó.
 
 ## Các bài theo thứ tự
 

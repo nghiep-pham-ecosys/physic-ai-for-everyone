@@ -32,7 +32,7 @@ The drive is approved too: in lesson 04, `ros2_control` turns the wheels in Gaze
 
 ## Chosen numbers
 
-Claude chose these while writing the lesson. They are **not part of the approved list**, and the owner can change them.
+Claude chose these while writing the lesson. The owner approved them on 2026-12-28, after the lesson was written.
 
 | Name | Value | Unit | Reason |
 | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ Three choices have no number of their own:
 
 ## Chosen numbers for the simulation
 
-Claude chose these too, before writing lesson 04. They are **not part of the approved list**, and the owner can change them. Positions are measured from the place where the robot starts, with x straight ahead of it.
+Claude chose these too, before writing lesson 04. The owner approved them on 2026-12-28, after the lesson was written. Positions are measured from the place where the robot starts, with x straight ahead of it.
 
 The world, in `worlds/pai_world.sdf`:
 
@@ -93,7 +93,7 @@ Wheel radius and wheel separation are missing here on purpose. The launch file r
 
 ## Chosen numbers for the sensors
 
-Claude chose these while writing lesson 05. They are **not part of the approved list**, and the owner can change them. None of them is from the data sheet of a real sensor. They are round numbers that suit this robot and this world.
+Claude chose these while writing lesson 05. The owner approved them on 2026-12-28, after the lesson was written. None of them is from the data sheet of a real sensor. They are round numbers that suit this robot and this world.
 
 The robot with sensors is `urdf/pai_bot_sensors.urdf.xacro`. The lidar:
 
