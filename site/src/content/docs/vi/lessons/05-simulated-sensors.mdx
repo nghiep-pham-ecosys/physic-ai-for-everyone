@@ -1,0 +1,234 @@
+---
+title: 'Bài 05: Cảm biến mô phỏng: IMU và lidar 2D'
+description: IMU và lidar 2D đo gì, frame của cảm biến, nhiễu, mốc thời gian và quality of service, cùng một node tìm vật cản gần nhất.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import robot from '../../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro?raw';
+import launchFile from '../../../../../../ros2_ws/src/pai_bringup/launch/sensors.launch.py?raw';
+import scan from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/scan.py?raw';
+import node from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/nearest_obstacle.py?raw';
+
+**Sau bài này bạn có thể** giải thích IMU và lidar 2D đo gì, gắn cả hai lên robot mô phỏng, đọc message của chúng, xử lý nhiễu và giá trị không hợp lệ, và viết một node biến một lượt quét thành câu trả lời.
+
+**Bạn cần** học xong [Bài 04](/physic-ai-for-everyone/vi/lessons/04-gazebo-world/). Không cần GPU, cũng không cần màn hình.
+
+## Lý thuyết
+
+**Lidar 2D.** Lidar đo khoảng cách bằng ánh sáng. Lidar 2D đo trong một mặt phẳng, theo nhiều hướng xung quanh nó. Một vòng đo là một lượt quét (scan): danh sách các khoảng cách, mỗi hướng một giá trị. Vật cản nằm trên hoặc dưới mặt phẳng đó sẽ không xuất hiện. ([LaserScan](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/LaserScan.msg))
+
+Message không liệt kê các hướng. Nó cho góc đầu tiên và bước góc, nên tia `i` chỉ về hướng:
+
+```text
+góc = angle_min + i · angle_increment
+```
+
+Góc 0 là thẳng phía trước, và góc tăng về bên trái.
+
+**Không phải giá trị nào cũng là khoảng cách.** [REP-117](https://www.ros.org/reps/rep-0117.html) quy định ý nghĩa cho ba giá trị đặc biệt:
+
+| Giá trị | Ý nghĩa |
+| --- | --- |
+| `inf` | Không có gì trong tầm đo |
+| `-inf` | Có vật ở quá gần để đo |
+| `nan` | Lần đo bị lỗi |
+
+Chương trình nào đem chúng ra tính mà không kiểm tra sẽ cho kết quả vô nghĩa.
+
+**IMU.** Đơn vị đo quán tính (IMU) cảm nhận chuyển động của chính nó. IMU của chúng ta có hai cảm biến, mỗi cảm biến ba trục ([Imu](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/Imu.msg)):
+
+| Cảm biến | Đo gì | Đơn vị |
+| --- | --- | --- |
+| Con quay hồi chuyển (gyroscope) | Nó đang quay nhanh bao nhiêu | rad/s |
+| Gia tốc kế (accelerometer) | Lực đẩy lên nó, tính trên mỗi kilôgam | m/s² |
+
+Gia tốc kế không cảm nhận trực tiếp trọng lực. Nó cảm nhận mặt sàn đang đỡ nó. Vì vậy khi đứng yên, nó báo +9.8 m/s² theo trục z, còn khi rơi tự do nó sẽ báo 0. ([REP-145](https://www.ros.org/reps/rep-0145.html))
+
+**Frame của cảm biến.** "Cách 0.95 m về bên phải" chỉ có nghĩa khi bạn biết là bên phải của cái gì. Mỗi message ghi tên frame của mình trong `header.frame_id`. Phép biến đổi từ đó sang `base_link` lấy từ bản mô tả robot, như ở [bài 02](/physic-ai-for-everyone/vi/lessons/02-tf2/). Sai tên không làm dữ liệu ngừng chảy. Nó làm dữ liệu trở nên vô dụng.
+
+**Tần số.** Cảm biến đo lặp đi lặp lại, một số lần nhất định mỗi giây. Giữa hai lần đo, nó không biết gì. Ở vận tốc 0.5 m/s, `pai_bot` đi được 0.05 m giữa hai lượt quét.
+
+**Nhiễu.** Đo cùng một khoảng cách hai lần, bạn được hai con số. Sai số ở đây là ngẫu nhiên, với trung bình bằng 0. Độ lệch chuẩn cho biết sai số thường lớn cỡ nào: khoảng hai phần ba số lần đo có sai số nhỏ hơn nó. Trung bình của `n` lần đo có sai số nhỏ hơn √n lần.
+
+**Mốc thời gian.** Khi dữ liệu đến nơi thì nó đã cũ. Header cho biết dữ liệu được đo lúc nào, theo thời gian mô phỏng. Node nào chuyển tiếp kết quả thì giữ nguyên mốc đó, để các node khác hỏi được robot đã ở đâu vào lúc ấy.
+
+**Quality of service.** Publisher và subscriber đều nêu mức độ cẩn thận mà mình muốn khi truyền message. *Reliable* sẽ gửi lại message bị mất. *Best effort* thì không. Với cảm biến, một lượt quét mới có ích hơn một lượt quét đến trễ, nên subscriber chọn best effort. Subscriber đòi *reliable* sẽ không nhận được gì từ publisher best effort. ([QoS](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html), [REP-2003](https://www.ros.org/reps/rep-2003.html))
+
+**Trình mô phỏng làm thế nào.** Với lidar, Gazebo vẽ khung cảnh như cảm biến nhìn thấy, rồi đọc khoảng cách từ hình ảnh đó. Đây là việc của card đồ họa, nhưng trên máy không có card thì [bộ xử lý sẽ làm thay](https://gazebosim.org/api/sim/8/headless_rendering.html). Với IMU, Gazebo lấy chuyển động từ phần vật lý. Sau đó nó cộng nhiễu vào cả hai. ([Cảm biến trong Gazebo](https://gazebosim.org/docs/harmonic/sensors/))
+
+## Thuật ngữ
+
+| Thuật ngữ | Ý nghĩa |
+| --- | --- |
+| Lidar | Cảm biến đo khoảng cách bằng ánh sáng |
+| Scan (lượt quét) | Một vòng đo của lidar 2D: danh sách các khoảng cách |
+| Ray (tia) | Một hướng trong lượt quét |
+| Range | Khoảng cách đo dọc theo một tia |
+| Field of view (góc nhìn) | Khoảng góc mà cảm biến bao quát; ở đây là trọn một vòng |
+| IMU | Đơn vị đo quán tính: gyroscope và gia tốc kế trong một thiết bị |
+| Gyroscope | Đo một vật quay nhanh bao nhiêu |
+| Gia tốc kế (accelerometer) | Đo lực đẩy lên nó, tính trên mỗi kilôgam |
+| Nhiễu (noise) | Sai số ngẫu nhiên của phép đo |
+| Độ lệch chuẩn | Độ lớn thường gặp của sai số đó |
+| Bias | Sai số giữ nguyên trong một thời gian. IMU mô phỏng của chúng ta không có |
+| `frame_id` | Tên của frame mà dữ liệu trong message được đo theo |
+| Quality of service (QoS) | Các quy tắc truyền message trên một topic |
+| Best effort | Gửi một lần; message bị mất thì mất luôn |
+
+## Giải thích dễ hiểu
+
+Bạn đứng trong một căn phòng tối với một cây gậy dài. Bạn quay một vòng và ở mỗi bước ghi lại cây gậy vươn được bao xa trước khi chạm vào vật gì đó. Danh sách ấy là một lượt quét. Chỗ nào gậy không chạm gì, bạn ghi "không có gì", và điều đó khác với "bằng 0" hay "tôi làm rơi gậy". Đó chính là `inf`, `-inf` và `nan`.
+
+Cây gậy chỉ tìm thấy những vật ngang tầm tay bạn. Một chiếc giày dưới sàn vẫn là điều bất ngờ.
+
+IMU là một hành khách nhắm mắt ngồi trong xe. Người đó cảm nhận được mỗi lần xe rẽ và mỗi lần bị ép vào ghế. Nhưng nếu xe chạy thẳng với vận tốc không đổi, cảm giác giống hệt như khi xe đang đỗ. Vì vậy IMU cho bạn biết có gì đó thay đổi, chứ không cho biết bạn đang ở đâu.
+
+Nhiễu giống như bàn tay run. Một lần đo có thể hơi lệch, nhưng trung bình của nhiều lần thì tốt. Còn giá trị ngắn nhất trong 360 lần đo run tay thì gần như luôn là lần mà tay run về phía bạn.
+
+Frame là câu trả lời cho câu hỏi "nhìn từ đâu?". Nếu một người bạn nói "cửa ở bên trái", trước hết bạn muốn biết người đó đang quay mặt về hướng nào.
+
+## Thực hành
+
+### 1. Chạy bài hoàn chỉnh
+
+```bash
+just lesson 05
+```
+
+Bạn sẽ thấy:
+
+```text
+--- 1/5 both sensors report, each in its own frame
+/scan: frame_id lidar_link
+/imu/data_raw: frame_id sensor
+--- 2/5 the box is 1.70 m ahead of the lidar
+ray 180, straight ahead: 1.713 m
+--- 3/5 at rest, the accelerometer feels the floor
+acceleration along z: 9.788 m/s^2
+--- 4/5 the nearest obstacle is the wall, 0.95 m to the right
+in lidar_link: x=-0.130 y=-0.927
+in base_link:  x=0.181 y=-0.929 (another scan, so the noise differs)
+--- 5/5 stop
+no Gazebo process is left
+PASS: lesson 05
+```
+
+Các con số thay đổi sau mỗi lần chạy, vì nhiễu cũng thay đổi.
+
+### 2. Gắn cảm biến lên robot
+
+<Code code={robot} lang="xml" title="ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro" />
+
+Hãy đọc theo thứ tự này:
+
+- **`lidar_link`.** Một frame nằm phía trên đế gắn cảm biến của bài 03, nối bằng joint cố định. Lidar đo từ điểm này.
+- **`gz_frame_id`.** Gazebo gộp các link gắn cứng với nhau, nên nó chỉ thấy một `base_link` lớn. Dòng này giữ đúng tên frame trong message. Gazebo in cảnh báo rằng phần tử này không thuộc SDF, rồi vẫn dùng nó.
+- **`noise`.** Một độ lệch chuẩn cho mọi tia của lidar, và một giá trị cho mỗi loại trục của IMU.
+
+Mỗi con số đều có lý do trong [bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/#chosen-numbers-for-the-sensors) (tiếng Anh). Bản ghi cũng kể lại chuyện của `imu_period`: ở tần số tròn 100 Hz, gia tốc kế mô phỏng không nhận ra robot đang tăng tốc.
+
+Thế giới có hai plugin cho cảm biến là `Sensors` và `Imu`. Chúng đã có sẵn trong file của bài 04.
+
+### 3. Đọc launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_bringup/launch/sensors.launch.py" />
+
+File này khởi động mọi thứ của bài 04 với một robot khác, cùng một cầu nối thứ hai cho hai topic.
+
+### 4. Xem các message
+
+Khởi động mô phỏng ở một terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sensors.launch.py
+```
+
+Và hỏi ở terminal thứ hai:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 topic echo --once /scan
+ros2 topic echo --once /imu/data_raw
+ros2 topic hz /scan
+ros2 topic info -v /scan
+```
+
+Hãy tìm những điều sau:
+
+- `frame_id` là `lidar_link` trong lượt quét và `sensor` trong message của IMU.
+- Lượt quét bắt đầu ở -3.14 rad, tức phía sau robot. Nhiều giá trị là `inf`, vì thế giới gần như trống.
+- `linear_acceleration` có khoảng 9.8 theo trục z.
+- `orientation` toàn số 0, vì IMU của chúng ta không ước lượng hướng. Đúng ra cảm biến như vậy phải ghi -1 trong `orientation_covariance`. Gazebo để số 0 ở đó, nên hãy cẩn thận với chương trình nào đọc hướng.
+- Publisher của `/scan` là `RELIABLE`. Nó phục vụ được cả subscriber reliable lẫn best effort.
+
+### 5. Tìm vật cản gần nhất
+
+Phần tính toán là Python thuần, nên có thể test mà không cần robot:
+
+<Code code={scan} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/scan.py" />
+
+Node chỉ nối phần đó với các topic:
+
+<Code code={node} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/nearest_obstacle.py" />
+
+Chạy node khi mô phỏng đang chạy:
+
+```bash
+ros2 run pai_bringup nearest_obstacle
+```
+
+Bức tường cách 0.95 m về bên phải, ở góc -90 độ. Mỗi giây node in ra một dòng kiểu như:
+
+```text
+[nearest_obstacle]: 0.94 m at -92 degrees
+[nearest_obstacle]: 0.93 m at -98 degrees
+[nearest_obstacle]: 0.93 m at -86 degrees
+```
+
+Có hai điều trông lạ, và cả hai đều do nhiễu:
+
+- **Khoảng cách hơi ngắn hơn thật.** Node chọn giá trị nhỏ nhất trong nhiều giá trị có nhiễu, và đó thường là giá trị bị lệch về phía 0.
+- **Hướng nhảy qua nhảy lại.** Dọc theo một bức tường phẳng, các tia nằm cạnh điểm gần nhất hầu như không dài hơn. Nhiễu quyết định tia nào thắng.
+
+### 6. Quay robot và so sánh ba câu trả lời
+
+Để node tiếp tục chạy, và cho robot quay vài giây từ một terminal khác:
+
+```bash
+timeout 3 ros2 topic pub --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped '{twist: {angular: {z: 1.0}}}'
+```
+
+Hướng của bức tường thay đổi. Bức tường không di chuyển, mà là frame.
+
+Robot đã quay bao nhiêu? Ở bài 04, bánh xe trả lời sai câu này. Chúng tôi ra lệnh 1 rad/s trong 2 s, rồi cộng dồn vận tốc quay do gyroscope đo:
+
+| Nguồn | Góc |
+| --- | --- |
+| Bánh xe (odometry) | 1.980 rad |
+| Gyroscope | 2.172 rad |
+| Gazebo (giá trị thật) | 2.173 rad |
+
+Gyroscope không phụ thuộc bánh xe, nên nó gần đúng hơn nhiều. Nhưng qua thời gian dài, sai số nhỏ của nó cũng cộng dồn lại. Robot tốt kết hợp cả hai, đó là ước lượng trạng thái, chủ đề của một giai đoạn sau.
+
+### 7. Chạy test
+
+```bash
+just test
+```
+
+Phần tính toán được test với những lượt quét tự tạo: rỗng, toàn `inf`, toàn `nan`. Sau đó mô phỏng chạy, và các test so cả 360 tia với vật cản trong bản ghi thiết kế, so IMU với chuyển động do Gazebo báo. Mức sai số được chấp nhận tính từ thiết lập nhiễu.
+
+### Bài tập
+
+Có ba bài tập trong `lessons/05-simulated-sensors/exercises.md`, lời giải ở `solutions.md`. Ở bài tập 3, bạn cố ý làm hỏng cảm biến.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Có `/scan` nhưng không có dữ liệu | Thế giới thiếu plugin `Sensors`, hoặc tên topic hai bên khác nhau | `gz topic -i -t /scan` cho biết Gazebo có phát topic này không |
+| `Could not transform`, hoặc RViz không hiện lượt quét | `frame_id` không phải là frame của robot | So `frame_id` với `ros2 run tf2_ros tf2_echo base_link lidar_link` |
+| Subscriber không nhận được gì và cảnh báo QoS không tương thích | Nó đòi *reliable* từ một publisher best effort | Subscribe với profile dành cho dữ liệu cảm biến |
+| Robot chạm vào vật cản mà lidar không thấy gì ở đó | Vật nằm gần hơn `range_min`. Khi chúng tôi thử, Gazebo báo hầu hết là `inf` thay vì `-inf` | Dừng sớm hơn: dải mù phía trước `pai_bot` sâu 0.07 m |
+| Mô phỏng đứng yên vài giây lúc khởi động | Gazebo đang chuẩn bị vẽ khung cảnh cho lidar | Hãy chờ |

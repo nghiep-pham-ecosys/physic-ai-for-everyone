@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<!-- pai_bot with sensors: the robot of lesson 04, plus an IMU and a 2D lidar.
+     The source of every number is the design note on the site: project/pai-bot-design. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pai_bot">
+
+  <xacro:include filename="$(find pai_bringup)/urdf/pai_bot_sim.urdf.xacro"/>
+
+  <xacro:property name="lidar_z" value="0.04"/>
+  <xacro:property name="lidar_rate" value="10"/>
+  <xacro:property name="lidar_samples" value="360"/>
+  <xacro:property name="lidar_min_range" value="0.10"/>
+  <xacro:property name="lidar_max_range" value="8.0"/>
+  <xacro:property name="lidar_noise" value="0.01"/>
+
+  <xacro:property name="imu_period" value="0.007"/>
+  <xacro:property name="gyro_noise" value="0.005"/>
+  <xacro:property name="accel_noise" value="0.05"/>
+
+  <!-- The point from which the lidar measures, above the mount.
+       It is only a frame: no shape and no mass, so the robot drives as before. -->
+  <link name="lidar_link"/>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="sensor"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 ${lidar_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- One full turn. The last ray stops one step short of the first one,
+       so that no direction is measured twice and one ray points straight ahead. -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>${lidar_rate}</update_rate>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lidar_samples}</samples>
+            <min_angle>${-pi}</min_angle>
+            <max_angle>${pi - 2*pi/lidar_samples}</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>${lidar_min_range}</min>
+          <max>${lidar_max_range}</max>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0</mean>
+          <stddev>${lidar_noise}</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <xacro:macro name="noise_on_each_axis" params="stddev">
+    <x><noise type="gaussian"><mean>0</mean><stddev>${stddev}</stddev></noise></x>
+    <y><noise type="gaussian"><mean>0</mean><stddev>${stddev}</stddev></noise></y>
+    <z><noise type="gaussian"><mean>0</mean><stddev>${stddev}</stddev></noise></z>
+  </xacro:macro>
+
+  <!-- The IMU sits in the mount. The simulator could also report the orientation, but without
+       any error. No real IMU can do that, so it is turned off. -->
+  <gazebo reference="sensor">
+    <sensor name="imu" type="imu">
+      <topic>imu/data_raw</topic>
+      <gz_frame_id>sensor</gz_frame_id>
+      <update_rate>${1/imu_period}</update_rate>
+      <imu>
+        <enable_orientation>false</enable_orientation>
+        <angular_velocity>
+          <xacro:noise_on_each_axis stddev="${gyro_noise}"/>
+        </angular_velocity>
+        <linear_acceleration>
+          <xacro:noise_on_each_axis stddev="${accel_noise}"/>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+</robot>

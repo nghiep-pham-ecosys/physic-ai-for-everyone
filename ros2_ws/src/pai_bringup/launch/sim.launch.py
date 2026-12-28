@@ -50,6 +50,9 @@ def start_simulation(context):
         arguments=[
             'joint_state_broadcaster', 'diff_drive_controller',
             '--controller-manager-timeout', '30',
+            # Preparing to draw the scene for a lidar pauses the simulation for some seconds,
+            # and a controller can only start in a running simulation.
+            '--switch-timeout', '30', '--service-call-timeout', '35',
             f'--controller-ros-args=-p wheel_radius:={radius}',
             f'--controller-ros-args=-p wheel_separation:={separation}'])
     return [

@@ -1,0 +1,234 @@
+---
+title: 'Lesson 05: Simulated sensors: IMU and 2D lidar'
+description: What an IMU and a 2D lidar measure, sensor frames, noise, time stamps and quality of service, and a node that finds the nearest obstacle.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import robot from '../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro?raw';
+import launchFile from '../../../../../ros2_ws/src/pai_bringup/launch/sensors.launch.py?raw';
+import scan from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/scan.py?raw';
+import node from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/nearest_obstacle.py?raw';
+
+**After this lesson you can** explain what an IMU and a 2D lidar measure, add both to a simulated robot, read their messages, handle noise and invalid values, and write a node that turns a scan into an answer.
+
+**You need** [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/). No GPU and no display.
+
+## Theory
+
+**2D lidar.** A lidar measures distances with light. A 2D lidar does it in one flat plane, in many directions around itself. One round is a scan: a list of ranges, one for each direction. Obstacles above or below the plane are not in it. ([LaserScan](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/LaserScan.msg))
+
+The message does not list the directions. It gives the first angle and the step, so ray `i` points to:
+
+```text
+angle = angle_min + i · angle_increment
+```
+
+Zero is straight ahead and angles grow to the left.
+
+**Not every range is a distance.** [REP-117](https://www.ros.org/reps/rep-0117.html) gives three special values a meaning:
+
+| Value | Meaning |
+| --- | --- |
+| `inf` | Nothing within range |
+| `-inf` | Something is too close to measure |
+| `nan` | The measurement failed |
+
+A program that computes with them without a check gives nonsense.
+
+**IMU.** An inertial measurement unit feels its own motion. Ours has two sensors, with three axes each ([Imu](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/Imu.msg)):
+
+| Sensor | Measures | Unit |
+| --- | --- | --- |
+| Gyroscope | How fast it turns | rad/s |
+| Accelerometer | The force that pushes it, per kilogram | m/s² |
+
+An accelerometer does not feel gravity itself. It feels the floor that holds it up. So at rest it reports +9.8 m/s² along z, and in free fall it would report zero. ([REP-145](https://www.ros.org/reps/rep-0145.html))
+
+**Sensor frames.** "0.95 m to the right" only means something if you know to the right of what. Each message names its frame in `header.frame_id`. The transform from there to `base_link` comes from the robot description, as in [lesson 02](/physic-ai-for-everyone/lessons/02-tf2/). A wrong name does not stop the data. It makes it useless.
+
+**Rate.** A sensor measures again and again, so many times per second. Between two measurements it knows nothing. At 0.5 m/s, `pai_bot` drives 0.05 m from one scan to the next.
+
+**Noise.** Measure the same distance twice and you get two numbers. Here the error is random, with a mean of zero. Its standard deviation says how large it usually is: about two thirds of the errors are smaller than that. The mean of `n` measurements has an error that is smaller by a factor of √n.
+
+**Time stamps.** Data is old when it arrives. The header says when it was measured, in simulation time. A node that passes on a result keeps that stamp, so that others can ask where the robot was at that moment.
+
+**Quality of service.** A publisher and a subscriber each say how careful the transport should be. *Reliable* sends a lost message again. *Best effort* does not. For a sensor, a new scan is better than a late one, so subscribers ask for best effort. A subscriber that demands *reliable* gets nothing from a best-effort publisher. ([QoS](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html), [REP-2003](https://www.ros.org/reps/rep-2003.html))
+
+**How the simulator does it.** For the lidar, Gazebo draws the scene as the sensor would see it and reads the distances from the image. That is a job for a graphics card, but it [falls back to the processor](https://gazebosim.org/api/sim/8/headless_rendering.html) on a computer without one. For the IMU, it takes the motion from the physics. Then it adds noise to both. ([Gazebo sensors](https://gazebosim.org/docs/harmonic/sensors/))
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| Lidar | A sensor that measures distances with light |
+| Scan | One round of a 2D lidar: a list of ranges |
+| Ray | One direction of a scan |
+| Range | The distance along a ray |
+| Field of view | The angles that a sensor covers; here a full turn |
+| IMU | Inertial measurement unit: gyroscope and accelerometer in one device |
+| Gyroscope | Measures how fast something turns |
+| Accelerometer | Measures the force that pushes it, per kilogram |
+| Noise | Random error of a measurement |
+| Standard deviation | The usual size of such an error |
+| Bias | An error that stays the same for a while. Our simulated IMU has none |
+| `frame_id` | The name of the frame in which a message is measured |
+| Quality of service (QoS) | The rules for the transport of messages on a topic |
+| Best effort | Send once; a lost message stays lost |
+
+## Plain-language explanation
+
+You stand in a dark room with a long stick. You turn around once and note at every step how far the stick reaches before it touches something. That list is a scan. Where the stick touches nothing, you write "nothing", and that is not the same as "zero" or as "I dropped the stick". Those are `inf`, `-inf` and `nan`.
+
+The stick only finds things at the height of your hand. A shoe on the floor stays a surprise.
+
+An IMU is a passenger with closed eyes in a car. The passenger feels each turn and each push into the seat. But if the car drives straight at a constant speed, the passenger feels the same as in a parked car. So an IMU can tell you that something changed, and not where you are.
+
+Noise is a shaky hand. One reading may be a little off, but the average of many is good. And the shortest of 360 shaky readings is almost always one where the hand shook towards you.
+
+The frame is the answer to "seen from where?". If a friend says "the door is on the left", you first want to know which way your friend is facing.
+
+## Hands-on
+
+### 1. Run the finished lesson
+
+```bash
+just lesson 05
+```
+
+You should see:
+
+```text
+--- 1/5 both sensors report, each in its own frame
+/scan: frame_id lidar_link
+/imu/data_raw: frame_id sensor
+--- 2/5 the box is 1.70 m ahead of the lidar
+ray 180, straight ahead: 1.713 m
+--- 3/5 at rest, the accelerometer feels the floor
+acceleration along z: 9.788 m/s^2
+--- 4/5 the nearest obstacle is the wall, 0.95 m to the right
+in lidar_link: x=-0.130 y=-0.927
+in base_link:  x=0.181 y=-0.929 (another scan, so the noise differs)
+--- 5/5 stop
+no Gazebo process is left
+PASS: lesson 05
+```
+
+The numbers change from run to run, because the noise does.
+
+### 2. Add the sensors to the robot
+
+<Code code={robot} lang="xml" title="ros2_ws/src/pai_bringup/urdf/pai_bot_sensors.urdf.xacro" />
+
+Read it in this order:
+
+- **`lidar_link`.** A frame above the mount of lesson 03, connected with a fixed joint. The lidar measures from here.
+- **`gz_frame_id`.** Gazebo merges links that are fixed to each other, so it sees one big `base_link`. This line keeps the name of the right frame in the messages. Gazebo prints a warning that the element is not part of SDF, and then uses it.
+- **`noise`.** One standard deviation for all lidar rays, and one for each kind of IMU axis.
+
+Every number has a reason in the [design note](/physic-ai-for-everyone/project/pai-bot-design/#chosen-numbers-for-the-sensors). The note also tells the story of `imu_period`: at a round 100 Hz, the simulated accelerometer missed that the robot was speeding up.
+
+The world has two plugins for the sensors, `Sensors` and `Imu`. They were already in the file of lesson 04.
+
+### 3. Read the launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_bringup/launch/sensors.launch.py" />
+
+It starts everything from lesson 04 with another robot, and a second bridge for the two topics.
+
+### 4. Look at the messages
+
+Start the simulation in one terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sensors.launch.py
+```
+
+And ask in a second one:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 topic echo --once /scan
+ros2 topic echo --once /imu/data_raw
+ros2 topic hz /scan
+ros2 topic info -v /scan
+```
+
+Look for these things:
+
+- `frame_id` is `lidar_link` in the scan and `sensor` in the IMU message.
+- The scan starts at -3.14 rad, behind the robot. Many ranges are `inf`, because the world is mostly empty.
+- `linear_acceleration` has about 9.8 along z.
+- `orientation` is all zeros, because our IMU does not estimate it. Such a sensor should say so with a -1 in `orientation_covariance`. Gazebo leaves a 0 there, so be careful with programs that read the orientation.
+- The publisher of `/scan` is `RELIABLE`. It accepts careful subscribers and best-effort ones.
+
+### 5. Find the nearest obstacle
+
+The logic is plain Python, so it can be tested without a robot:
+
+<Code code={scan} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/scan.py" />
+
+The node only connects it to the topics:
+
+<Code code={node} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/nearest_obstacle.py" />
+
+Run it while the simulation runs:
+
+```bash
+ros2 run pai_bringup nearest_obstacle
+```
+
+The wall is 0.95 m to the right, at -90 degrees. The node says something like this, once per second:
+
+```text
+[nearest_obstacle]: 0.94 m at -92 degrees
+[nearest_obstacle]: 0.93 m at -98 degrees
+[nearest_obstacle]: 0.93 m at -86 degrees
+```
+
+Two things look odd, and both come from noise:
+
+- **The distance is a little too short.** The node picks the smallest of many noisy values, and that is usually one with an error towards zero.
+- **The direction jumps.** Along a flat wall, the rays next to the nearest point are hardly longer. Noise decides which one wins.
+
+### 6. Turn, and compare three answers
+
+Let the node run, and turn the robot in another terminal for a few seconds:
+
+```bash
+timeout 3 ros2 topic pub --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped '{twist: {angular: {z: 1.0}}}'
+```
+
+The direction of the wall changes. The wall did not move, the frame did.
+
+How far did the robot turn? In lesson 04 the wheels got this wrong. We commanded 1 rad/s for 2 s, and added up the rate of the gyroscope:
+
+| Source | Angle |
+| --- | --- |
+| Wheels (odometry) | 1.980 rad |
+| Gyroscope | 2.172 rad |
+| Gazebo (the truth) | 2.173 rad |
+
+The gyroscope does not care about wheels, so it is much closer. Over a long time its own small errors add up too. Good robots combine both, and that is state estimation, a topic of a later phase.
+
+### 7. Run the tests
+
+```bash
+just test
+```
+
+The scan logic is tested with made-up scans: empty, all `inf`, all `nan`. Then the simulation runs, and the tests compare all 360 rays with the obstacles in the design note, and the IMU with the motion that Gazebo reports. How much error they accept follows from the noise setting.
+
+### Exercises
+
+Three exercises are in `lessons/05-simulated-sensors/exercises.md`, with answers in `solutions.md`. In exercise 3 you break the sensors on purpose.
+
+## Common problems
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `/scan` exists, but nothing arrives | The world has no `Sensors` plugin, or the names of the topics differ | `gz topic -i -t /scan` shows whether Gazebo publishes it |
+| `Could not transform`, or RViz shows no scan | `frame_id` is not a frame of the robot | Compare `frame_id` with `ros2 run tf2_ros tf2_echo base_link lidar_link` |
+| A subscriber gets nothing and warns about incompatible QoS | It demands *reliable* from a best-effort publisher | Subscribe with the sensor data profile |
+| The robot touches an obstacle, and the lidar shows nothing there | It is closer than `range_min`. In our test, Gazebo then reported mostly `inf` instead of `-inf` | Stop earlier: the blind strip ahead of `pai_bot` is 0.07 m deep |
+| The simulation stands still for some seconds at the start | Gazebo prepares to draw the scene for the lidar | Wait |

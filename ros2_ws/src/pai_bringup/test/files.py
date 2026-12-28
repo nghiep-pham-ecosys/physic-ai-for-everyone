@@ -22,6 +22,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 WORLD = PACKAGE / 'worlds/pai_world.sdf'
 BLOCK = PACKAGE / 'worlds/lesson04_block.sdf'
 MODEL = PACKAGE / 'urdf/pai_bot_sim.urdf.xacro'
+SENSOR_MODEL = PACKAGE / 'urdf/pai_bot_sensors.urdf.xacro'
 CONTROLLERS = PACKAGE / 'config/controllers.yaml'
 NOTE = PACKAGE.parents[2] / 'site/src/content/docs/project/pai-bot-design.md'
 

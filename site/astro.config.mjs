@@ -34,6 +34,7 @@ export default defineConfig({
             'lessons/02-tf2',
             'lessons/03-robot-description',
             'lessons/04-gazebo-world',
+            'lessons/05-simulated-sensors',
           ],
         },
         {
