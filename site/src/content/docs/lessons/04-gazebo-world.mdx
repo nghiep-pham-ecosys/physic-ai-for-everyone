@@ -1,0 +1,225 @@
+---
+title: 'Lesson 04: pai_bot in a Gazebo world'
+description: A small world, simulation time, the bridge to ROS 2, and a robot that drives through ros2_control.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import world from '../../../../../ros2_ws/src/pai_bringup/worlds/pai_world.sdf?raw';
+import robot from '../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro?raw';
+import controllers from '../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
+import wheels from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/wheels.py?raw';
+import launchFile from '../../../../../ros2_ws/src/pai_bringup/launch/sim.launch.py?raw';
+
+**After this lesson you can** read a Gazebo world, start it without a GUI, put a robot in it, explain simulation time and the bridge, and drive the robot with `ros2_control`.
+
+**You need** [Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/). No GPU.
+
+## Theory
+
+**World and model.** A simulator needs to know what exists. A world file in SDF lists it: physics settings, light, and models. A model is a thing made of links and joints, such as a wall or a robot. A model marked `static` never moves, whatever hits it. ([SDF worlds](https://gazebosim.org/docs/harmonic/sdf_worlds/))
+
+**Server and GUI.** Gazebo has two parts. The server computes the physics. The GUI only shows it. The server runs well without the GUI, and that is how this lesson and its tests run. ([Architecture](https://gazebosim.org/docs/harmonic/architecture/))
+
+**Physics in steps.** The server moves the world forward in small steps, here 0.001 s each. In each step it adds up the forces, looks for shapes that touch, and moves everything a little.
+
+**Why collision and inertia matter now.** In lesson 03 they were only text. Here the server uses them:
+
+| Part of a link | What the simulator does with it |
+| --- | --- |
+| `collision` | Finds what touches what. A link without it falls through the floor |
+| `inertial` | Turns forces into motion. A wrong mass or inertia gives a wrong motion |
+| `visual` | Nothing in the physics. It is only drawn |
+
+**Friction.** Wheels move a robot only because they grip the floor. Each shape has a friction coefficient. The caster of `pai_bot` does not turn, so it has to slide, and we give it almost no friction.
+
+**Simulation time.** A simulator can run slower or faster than the clock on the wall. So the server keeps its own time and publishes it on `/clock`. A node with the parameter `use_sim_time` set to true reads its time from there. Every node of a simulated robot must agree on this, or time stamps will not match. ([Clock and time](https://design.ros2.org/articles/clock_and_time.html))
+
+**The bridge.** Gazebo has its own topics and message types, and ROS 2 cannot read them directly. `ros_gz_bridge` translates one topic at a time, in one direction or both. ([ros_gz_bridge](https://github.com/gazebosim/ros_gz/blob/jazzy/ros_gz_bridge/README.md))
+
+**ros2_control.** It puts one layer between "drive at 0.3 m/s" and the motors ([Getting started](https://control.ros.org/jazzy/doc/getting_started/getting_started.html)):
+
+| Part | Here | Job |
+| --- | --- | --- |
+| Hardware | `GazeboSimSystem` | Sets the speed of each wheel joint, and reads its position and speed |
+| Controller | `diff_drive_controller` | Turns one velocity of the robot into two wheel speeds |
+| Broadcaster | `joint_state_broadcaster` | Publishes the wheel positions on `joint_states` |
+| Controller manager | inside Gazebo | Loads the controllers and runs them, 100 times per second |
+
+A real robot would have other hardware here. The controllers and their settings could stay. ([gz_ros2_control](https://control.ros.org/jazzy/doc/gz_ros2_control/doc/index.html))
+
+**Two wheels, one velocity.** The robot drives at `v` and turns at `w`. With wheel separation `L` and wheel radius `r`, the wheels must turn at:
+
+```text
+left  = (v - w · L / 2) / r
+right = (v + w · L / 2) / r
+```
+
+At 0.3 m/s straight ahead, both wheels turn at 0.3 / 0.05 = 6 rad/s. This assumes that the wheels roll without slipping. ([diff_drive_controller](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html))
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| SDF | The XML format of Gazebo for worlds and models |
+| World | Everything that a simulation contains |
+| Model | One thing in the world: a wall, a box, a robot |
+| Static | Never moves |
+| Server | The part of Gazebo that computes; it needs no screen |
+| Headless | Running without a GUI |
+| Physics step | The time by which the server moves the world forward at once |
+| Real-time factor | Simulation time divided by time on the wall clock |
+| Simulation time | The time that the server publishes on `/clock` |
+| Bridge | A program that translates between Gazebo topics and ROS 2 topics |
+| Spawn | To add a model to a running world |
+| Controller | Code that turns a goal into commands for joints, again and again |
+| Friction coefficient | The largest sideways force on a contact, divided by the force that presses it together |
+| Odometry | The position that a robot computes from its own wheels |
+
+## Plain-language explanation
+
+Think of a film set. The world file is the list of what stands on the set: a floor, a lamp, a box, a wall. Our robot is the actor and walks on after the set is ready. That is spawning.
+
+The server is the director with a clapperboard. Everybody waits for the clap before doing the next small bit. If the director needs a break, nobody notices, because everybody lives by the clapperboard and not by a wristwatch. That clapperboard is `/clock`.
+
+The actors on the set speak another language than the people in the office. The bridge is the interpreter. It translates only the lines that you ask for.
+
+`ros2_control` is the driver of the robot. You say "forward, 0.3 m/s", and the driver works out how fast each wheel has to turn. The driver also drives gently: ask for too much, and you get the speed limit.
+
+One thing the driver cannot do is look out of the window. If a box stops the robot and the wheels slip, the driver counts the turns and reports a drive that never happened. Exercise 1 shows this.
+
+## Hands-on
+
+### 1. Run the finished lesson
+
+```bash
+just lesson 04
+```
+
+You should see:
+
+```text
+--- 1/5 simulation time
+/clock: 0.001 s
+--- 2/5 the robot is in the world
+pai_bot stands at x y = 0.000003 -0.000000
+--- 3/5 controllers
+joint_state_broadcaster and diff_drive_controller are active
+--- 4/5 drive forward at 0.3 m/s
+pai_bot moved from x y = 0.000003 -0.000000 to 0.508737 0.000000
+--- 5/5 stop
+without commands, pai_bot stands still at x y = 0.722651 0.000000
+no Gazebo process is left
+PASS: lesson 04
+```
+
+The times and the end positions depend on your machine, so yours will differ a little.
+
+### 2. Read the world
+
+<Code code={world} lang="xml" title="ros2_ws/src/pai_bringup/worlds/pai_world.sdf" />
+
+Read it in this order:
+
+- **`physics`.** The length of one step. A `real_time_factor` of 1.0 asks for a simulation as fast as real time.
+- **The three plugins.** A Gazebo server is almost empty by itself. Without the first plugin there is no physics, and without the second nobody could add the robot.
+- **The models.** Each one has a collision and a visual with the same shape. The pose of a model is the center of its shape here.
+
+The robot starts at the origin, with 1.67 m of free floor ahead of it. The numbers come from the [design note](/physic-ai-for-everyone/project/pai-bot-design/). Gazebo can check the file without starting it:
+
+```bash
+gz sdf -k ros2_ws/src/pai_bringup/worlds/pai_world.sdf
+```
+
+It prints `Valid.`
+
+### 3. Add friction and a drive to the robot
+
+<Code code={robot} lang="xml" title="ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro" />
+
+The file includes the robot of lesson 03 and adds three things:
+
+- **Friction**, in `<gazebo>` blocks. Programs that do not know Gazebo ignore them.
+- **`<ros2_control>`**: what can be commanded and read on each wheel joint, and which hardware does it.
+- **The plugin** that runs the controller manager inside Gazebo.
+
+### 4. Configure the controllers
+
+<Code code={controllers} lang="yaml" title="ros2_ws/src/pai_bringup/config/controllers.yaml" />
+
+The limits keep the robot from tipping. If `pai_bot` brakes harder than 4.58 m/s², its caster lifts off. We allow 1.0 m/s². The design note shows the calculation and what the simulator did beyond the limit.
+
+The wheel size is missing on purpose. It already has a home, the robot description, so this small function reads it from there:
+
+<Code code={wheels} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/wheels.py" />
+
+### 5. Read the launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_bringup/launch/sim.launch.py" />
+
+The order matters. The controller manager lives in a plugin of the robot, so there is none before the robot is in the world. `OnProcessExit` starts the controllers only after the robot was spawned.
+
+The node `wheel_joint_publisher` of lesson 03 is not here. It only claimed that the wheels turn. Now `joint_state_broadcaster` reports what the simulated wheels do, on the same topic. Two nodes that publish different answers there would make the wheel frames jump.
+
+### 6. Look around
+
+Start the simulation in one terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sim.launch.py
+```
+
+In a second terminal, ask Gazebo and then ROS 2:
+
+```bash
+source ros2_ws/install/setup.bash
+gz model --list
+gz model -m pai_bot -p
+ros2 control list_controllers
+ros2 topic list -t
+```
+
+`gz model` shows five models and the pose of the robot, 0.05 m above the ground: `base_link` is on the wheel axis. The topic list has `/clock`, `/joint_states` and the topics of the controller.
+
+### 7. Drive
+
+```bash
+ros2 topic pub --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped '{twist: {linear: {x: 0.2}, angular: {z: 0.5}}}'
+```
+
+The robot drives in a curve to the left. Stop the command with Ctrl+C and look at the pose again.
+
+- The topic starts with the name of the controller. A command on `/cmd_vel` goes nowhere.
+- The type is [`TwistStamped`](https://github.com/ros2/common_interfaces/blob/jazzy/geometry_msgs/msg/TwistStamped.msg), a velocity with a time stamp. Our command leaves the stamp at zero, and the controller then uses the time at which it arrives.
+- The controller wants to hear from you again and again. After 0.5 s without a command, it brakes. So a program that crashes does not leave the robot driving.
+
+Compare the two answers to "where is the robot?":
+
+```bash
+gz model -m pai_bot -p
+ros2 topic echo --once /diff_drive_controller/odom
+```
+
+Gazebo knows the truth. The odometry is what the wheels suggest. Straight ahead they agree. After a curve they do not quite, because a wheel has a width and the formula above pretends that it has none. How to live with that is a topic of P2.
+
+### 8. Run the tests
+
+```bash
+just test
+```
+
+The new tests check the files against each other and against the design note: the world is valid, the controllers name joints that exist, the limits stay below the braking limit. Then they start the simulation without a GUI, drive the robot forward, brake, turn, and compare the result with the pose from Gazebo.
+
+### Exercises
+
+Three exercises are in `lessons/04-gazebo-world/exercises.md`, with answers in `solutions.md`. In exercise 3 you break the simulation on purpose.
+
+## Common problems
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The robot does not move, and nothing complains | The command goes to the wrong topic | `ros2 topic info /diff_drive_controller/cmd_vel` must show one subscription |
+| `Waiting for at least 1 matching subscription(s)` | The same, or the controller is not active | `ros2 control list_controllers` |
+| The controller manager never appears | The robot is not in the world, or it has no `gz_ros2_control` plugin | Read the output of the launch file from the top |
+| A node ignores simulation time | `use_sim_time` is not set for it | Set it in the launch file |
+| `sim.launch.py` needs up to 15 s to stop | The Gazebo server sometimes ignores Ctrl+C | Wait: the launch file kills it |

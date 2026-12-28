@@ -1,0 +1,225 @@
+---
+title: 'Bài 04: pai_bot trong thế giới Gazebo'
+description: Một thế giới nhỏ, thời gian mô phỏng, cầu nối sang ROS 2, và một robot chạy bằng ros2_control.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import world from '../../../../../../ros2_ws/src/pai_bringup/worlds/pai_world.sdf?raw';
+import robot from '../../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro?raw';
+import controllers from '../../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
+import wheels from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/wheels.py?raw';
+import launchFile from '../../../../../../ros2_ws/src/pai_bringup/launch/sim.launch.py?raw';
+
+**Sau bài này bạn có thể** đọc một thế giới Gazebo, khởi động nó không cần GUI, đặt robot vào đó, giải thích thời gian mô phỏng và cầu nối, và lái robot bằng `ros2_control`.
+
+**Bạn cần** học xong [Bài 03](/physic-ai-for-everyone/vi/lessons/03-robot-description/). Không cần GPU.
+
+## Lý thuyết
+
+**Thế giới và model.** Trình mô phỏng cần biết có những gì tồn tại. File thế giới viết bằng SDF liệt kê chúng: thiết lập vật lý, ánh sáng và các model. Một model là một vật gồm link và joint, ví dụ bức tường hay robot. Model đánh dấu `static` không bao giờ di chuyển, dù bị vật gì đâm vào. ([Thế giới SDF](https://gazebosim.org/docs/harmonic/sdf_worlds/))
+
+**Server và GUI.** Gazebo có hai phần. Server tính toán vật lý. GUI chỉ hiển thị. Server chạy tốt khi không có GUI, và bài học này cùng các test của nó chạy theo cách đó. ([Kiến trúc](https://gazebosim.org/docs/harmonic/architecture/))
+
+**Vật lý theo từng bước.** Server đưa thế giới tiến lên bằng các bước nhỏ, ở đây mỗi bước 0.001 s. Trong mỗi bước, server cộng các lực, tìm những hình đang chạm nhau, và dịch chuyển mọi thứ một chút.
+
+**Vì sao giờ collision và quán tính quan trọng.** Ở bài 03, chúng chỉ là chữ. Ở đây server dùng đến chúng:
+
+| Phần của link | Trình mô phỏng làm gì với nó |
+| --- | --- |
+| `collision` | Tìm vật nào chạm vật nào. Link không có phần này sẽ rơi xuyên qua sàn |
+| `inertial` | Biến lực thành chuyển động. Khối lượng hoặc quán tính sai thì chuyển động sai |
+| `visual` | Không ảnh hưởng đến vật lý. Phần này chỉ để vẽ |
+
+**Ma sát.** Bánh xe đẩy được robot chỉ vì nó bám vào sàn. Mỗi hình có một hệ số ma sát. Caster của `pai_bot` không quay nên phải trượt, vì vậy chúng ta cho nó ma sát gần bằng 0.
+
+**Thời gian mô phỏng.** Trình mô phỏng có thể chạy chậm hoặc nhanh hơn đồng hồ treo tường. Vì vậy server giữ thời gian riêng và phát nó lên `/clock`. Node có parameter `use_sim_time` bằng true sẽ đọc thời gian từ đó. Mọi node của robot mô phỏng phải thống nhất điều này, nếu không các mốc thời gian sẽ không khớp nhau. ([Đồng hồ và thời gian](https://design.ros2.org/articles/clock_and_time.html))
+
+**Cầu nối.** Gazebo có topic và kiểu message riêng, ROS 2 không đọc trực tiếp được. `ros_gz_bridge` dịch từng topic một, theo một chiều hoặc cả hai chiều. ([ros_gz_bridge](https://github.com/gazebosim/ros_gz/blob/jazzy/ros_gz_bridge/README.md))
+
+**ros2_control.** Nó đặt một lớp trung gian giữa câu lệnh "chạy 0.3 m/s" và các động cơ ([Bắt đầu](https://control.ros.org/jazzy/doc/getting_started/getting_started.html)):
+
+| Phần | Ở đây | Việc |
+| --- | --- | --- |
+| Phần cứng | `GazeboSimSystem` | Đặt vận tốc cho từng joint bánh xe, đọc vị trí và vận tốc của nó |
+| Controller | `diff_drive_controller` | Đổi một vận tốc của robot thành vận tốc của hai bánh |
+| Broadcaster | `joint_state_broadcaster` | Phát vị trí bánh xe lên `joint_states` |
+| Controller manager | nằm trong Gazebo | Nạp các controller và chạy chúng 100 lần mỗi giây |
+
+Robot thật sẽ có phần cứng khác ở đây. Các controller và thiết lập của chúng có thể giữ nguyên. ([gz_ros2_control](https://control.ros.org/jazzy/doc/gz_ros2_control/doc/index.html))
+
+**Hai bánh, một vận tốc.** Robot tiến với vận tốc `v` và quay với vận tốc `w`. Với khoảng cách hai bánh `L` và bán kính bánh `r`, hai bánh phải quay với vận tốc:
+
+```text
+trái = (v - w · L / 2) / r
+phải = (v + w · L / 2) / r
+```
+
+Khi chạy thẳng 0.3 m/s, cả hai bánh quay 0.3 / 0.05 = 6 rad/s. Công thức giả định bánh xe lăn mà không trượt. ([diff_drive_controller](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html))
+
+## Thuật ngữ
+
+| Thuật ngữ | Ý nghĩa |
+| --- | --- |
+| SDF | Định dạng XML của Gazebo cho thế giới và model |
+| World (thế giới) | Mọi thứ có trong một lần mô phỏng |
+| Model | Một vật trong thế giới: bức tường, cái hộp, robot |
+| Static (tĩnh) | Không bao giờ di chuyển |
+| Server | Phần tính toán của Gazebo; không cần màn hình |
+| Headless | Chạy không có GUI |
+| Bước vật lý | Khoảng thời gian mà server đưa thế giới tiến lên trong một lần |
+| Real-time factor | Thời gian mô phỏng chia cho thời gian trên đồng hồ treo tường |
+| Thời gian mô phỏng | Thời gian mà server phát lên `/clock` |
+| Cầu nối (bridge) | Chương trình dịch giữa topic của Gazebo và topic của ROS 2 |
+| Spawn | Thêm một model vào thế giới đang chạy |
+| Controller | Đoạn code liên tục đổi mục tiêu thành lệnh cho các joint |
+| Hệ số ma sát | Lực ngang lớn nhất tại chỗ tiếp xúc, chia cho lực ép hai vật vào nhau |
+| Odometry | Vị trí mà robot tự tính từ bánh xe của mình |
+
+## Giải thích dễ hiểu
+
+Hãy nghĩ đến một phim trường. File thế giới là danh sách những gì đặt ở đó: sàn, đèn, cái hộp, bức tường. Robot của chúng ta là diễn viên, chỉ bước vào khi phim trường đã sẵn sàng. Đó là spawn.
+
+Server là đạo diễn cầm bảng clapper. Ai cũng chờ tiếng gõ rồi mới làm đoạn ngắn tiếp theo. Nếu đạo diễn cần nghỉ, không ai nhận ra, vì mọi người sống theo tiếng gõ chứ không theo đồng hồ đeo tay. Tiếng gõ đó chính là `/clock`.
+
+Diễn viên ở phim trường nói một ngôn ngữ khác với người trong văn phòng. Cầu nối là phiên dịch. Nó chỉ dịch những câu mà bạn yêu cầu.
+
+`ros2_control` là tài xế của robot. Bạn nói "tiến, 0.3 m/s", còn tài xế tính xem mỗi bánh phải quay nhanh bao nhiêu. Tài xế cũng lái êm: đòi quá nhiều thì bạn chỉ nhận được vận tốc tối đa cho phép.
+
+Có một việc tài xế không làm được là nhìn ra ngoài cửa sổ. Nếu cái hộp chặn robot và bánh xe trượt tại chỗ, tài xế vẫn đếm số vòng quay và báo cáo một quãng đường chưa từng đi. Bài tập 1 cho thấy điều này.
+
+## Thực hành
+
+### 1. Chạy bài hoàn chỉnh
+
+```bash
+just lesson 04
+```
+
+Bạn sẽ thấy:
+
+```text
+--- 1/5 simulation time
+/clock: 0.001 s
+--- 2/5 the robot is in the world
+pai_bot stands at x y = 0.000003 -0.000000
+--- 3/5 controllers
+joint_state_broadcaster and diff_drive_controller are active
+--- 4/5 drive forward at 0.3 m/s
+pai_bot moved from x y = 0.000003 -0.000000 to 0.508737 0.000000
+--- 5/5 stop
+without commands, pai_bot stands still at x y = 0.722651 0.000000
+no Gazebo process is left
+PASS: lesson 04
+```
+
+Thời gian và vị trí cuối phụ thuộc vào máy, nên của bạn sẽ hơi khác.
+
+### 2. Đọc thế giới
+
+<Code code={world} lang="xml" title="ros2_ws/src/pai_bringup/worlds/pai_world.sdf" />
+
+Hãy đọc theo thứ tự này:
+
+- **`physics`.** Độ dài một bước. `real_time_factor` bằng 1.0 yêu cầu mô phỏng chạy nhanh bằng thời gian thực.
+- **Ba plugin.** Bản thân Gazebo server gần như trống rỗng. Thiếu plugin đầu tiên thì không có vật lý, thiếu plugin thứ hai thì không ai thêm được robot.
+- **Các model.** Mỗi model có collision và visual cùng một hình. Ở đây, vị trí của model là tâm của hình.
+
+Robot bắt đầu ở gốc tọa độ, phía trước có 1.67 m sàn trống. Các con số lấy từ [bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/) (tiếng Anh). Gazebo có thể kiểm tra file mà không cần khởi động nó:
+
+```bash
+gz sdf -k ros2_ws/src/pai_bringup/worlds/pai_world.sdf
+```
+
+Lệnh in ra `Valid.`
+
+### 3. Thêm ma sát và hệ truyền động cho robot
+
+<Code code={robot} lang="xml" title="ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro" />
+
+File này include robot của bài 03 và thêm ba thứ:
+
+- **Ma sát**, trong các khối `<gazebo>`. Chương trình không biết Gazebo sẽ bỏ qua chúng.
+- **`<ros2_control>`**: mỗi joint bánh xe nhận lệnh gì, cho đọc gì, và phần cứng nào làm việc đó.
+- **Plugin** chạy controller manager bên trong Gazebo.
+
+### 4. Cấu hình các controller
+
+<Code code={controllers} lang="yaml" title="ros2_ws/src/pai_bringup/config/controllers.yaml" />
+
+Các giới hạn giữ cho robot không bị lật. Nếu `pai_bot` phanh gấp hơn 4.58 m/s², caster sẽ nhấc khỏi sàn. Chúng ta cho phép 1.0 m/s². Bản ghi thiết kế có phép tính và cho biết trình mô phỏng cho kết quả gì khi vượt giới hạn.
+
+Kích thước bánh xe được cố ý bỏ ra ngoài. Nó đã có chỗ của mình là bản mô tả robot, nên hàm nhỏ này đọc từ đó:
+
+<Code code={wheels} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/wheels.py" />
+
+### 5. Đọc launch file
+
+<Code code={launchFile} lang="python" title="ros2_ws/src/pai_bringup/launch/sim.launch.py" />
+
+Thứ tự rất quan trọng. Controller manager nằm trong một plugin của robot, nên nó chưa tồn tại khi robot chưa có trong thế giới. `OnProcessExit` chỉ khởi động các controller sau khi robot đã được spawn.
+
+Node `wheel_joint_publisher` của bài 03 không có ở đây. Node đó chỉ báo rằng bánh xe đang quay. Giờ `joint_state_broadcaster` báo bánh xe mô phỏng thật sự làm gì, trên cùng một topic. Nếu hai node cùng phát hai câu trả lời khác nhau ở đó, frame của bánh xe sẽ nhảy qua nhảy lại.
+
+### 6. Quan sát xung quanh
+
+Khởi động mô phỏng ở một terminal:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sim.launch.py
+```
+
+Ở terminal thứ hai, hãy hỏi Gazebo rồi hỏi ROS 2:
+
+```bash
+source ros2_ws/install/setup.bash
+gz model --list
+gz model -m pai_bot -p
+ros2 control list_controllers
+ros2 topic list -t
+```
+
+`gz model` cho thấy năm model và vị trí của robot, cao hơn mặt đất 0.05 m: `base_link` nằm trên trục bánh xe. Danh sách topic có `/clock`, `/joint_states` và các topic của controller.
+
+### 7. Lái robot
+
+```bash
+ros2 topic pub --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped '{twist: {linear: {x: 0.2}, angular: {z: 0.5}}}'
+```
+
+Robot chạy theo đường cong sang trái. Dừng lệnh bằng Ctrl+C rồi xem lại vị trí.
+
+- Tên topic bắt đầu bằng tên của controller. Lệnh gửi đến `/cmd_vel` sẽ không đến được đâu.
+- Kiểu message là [`TwistStamped`](https://github.com/ros2/common_interfaces/blob/jazzy/geometry_msgs/msg/TwistStamped.msg), tức vận tốc kèm mốc thời gian. Lệnh của chúng ta để mốc này bằng 0, khi đó controller dùng thời điểm nhận được lệnh.
+- Controller muốn nhận lệnh liên tục. Sau 0.5 s không có lệnh mới, nó phanh. Nhờ vậy, một chương trình bị sập không để robot chạy mãi.
+
+So sánh hai câu trả lời cho câu hỏi "robot đang ở đâu?":
+
+```bash
+gz model -m pai_bot -p
+ros2 topic echo --once /diff_drive_controller/odom
+```
+
+Gazebo biết vị trí thật. Odometry là điều mà bánh xe suy ra. Khi chạy thẳng, hai bên khớp nhau. Sau một đường cong thì không hẳn, vì bánh xe có bề rộng còn công thức ở trên coi như không có. Cách xử lý điều đó là chủ đề của P2.
+
+### 8. Chạy test
+
+```bash
+just test
+```
+
+Các test mới so các file với nhau và với bản ghi thiết kế: thế giới hợp lệ, controller nêu đúng tên joint có thật, các giới hạn nằm dưới giới hạn phanh. Sau đó chúng khởi động mô phỏng không cần GUI, cho robot tiến, phanh, quay, rồi so kết quả với vị trí do Gazebo báo.
+
+### Bài tập
+
+Có ba bài tập trong `lessons/04-gazebo-world/exercises.md`, lời giải ở `solutions.md`. Ở bài tập 3, bạn cố ý làm hỏng mô phỏng.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Robot không di chuyển, cũng không có báo lỗi | Lệnh gửi sai topic | `ros2 topic info /diff_drive_controller/cmd_vel` phải cho thấy có một subscription |
+| `Waiting for at least 1 matching subscription(s)` | Như trên, hoặc controller chưa hoạt động | `ros2 control list_controllers` |
+| Controller manager không xuất hiện | Robot chưa có trong thế giới, hoặc không có plugin `gz_ros2_control` | Đọc kết quả của launch file từ đầu |
+| Một node không theo thời gian mô phỏng | Chưa đặt `use_sim_time` cho node đó | Đặt trong launch file |
+| `sim.launch.py` mất đến 15 s để dừng | Gazebo server đôi khi không phản ứng với Ctrl+C | Hãy chờ: launch file sẽ buộc nó dừng |
