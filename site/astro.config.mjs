@@ -29,7 +29,12 @@ export default defineConfig({
         {
           label: 'P1: Robot Body',
           translations: { vi: 'P1: Thân robot' },
-          items: ['lessons/01-ros2-essentials', 'lessons/02-tf2', 'lessons/03-robot-description'],
+          items: [
+            'lessons/01-ros2-essentials',
+            'lessons/02-tf2',
+            'lessons/03-robot-description',
+            'lessons/04-gazebo-world',
+          ],
         },
         {
           label: 'Reference',

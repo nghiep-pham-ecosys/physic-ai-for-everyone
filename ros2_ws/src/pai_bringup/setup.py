@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from glob import glob
+
 from setuptools import find_packages, setup
 
 package_name = 'pai_bringup'
@@ -24,12 +26,16 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/config', glob('config/*')),
+        ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
+        ('share/' + package_name + '/urdf', glob('urdf/*')),
+        ('share/' + package_name + '/worlds', glob('worlds/*')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='Nghiep Pham',
     maintainer_email='65300490+pqnghiep1354@users.noreply.github.com',
-    description='Top-level launch files that compose pai_bot (placeholder: no runtime logic yet).',
+    description='pai_bot in a Gazebo world: world, controllers and launch file.',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -38,6 +44,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'drive_distance = pai_bringup.drive_distance:main',
         ],
     },
 )
