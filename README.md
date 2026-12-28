@@ -10,19 +10,33 @@ An open-source Physical AI curriculum that combines theory, hands-on practice
 and simulation, so anyone can learn how intelligent robots perceive, decide and
 act. Lessons are written in English first, with a Vietnamese translation.
 
-Planned stack: ROS 2 Jazzy and Gazebo Harmonic on Ubuntu 24.04, with an Astro
+Stack: ROS 2 Jazzy and Gazebo Harmonic on Ubuntu 24.04, with an Astro
 Starlight documentation site.
 
 ### Website
 
 Read the course at <https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/>.
 The site in `site/` is built and deployed to GitHub Pages by
-`.github/workflows/pages.yml` on every push to `main`.
+`.github/workflows/pages.yml` on each push to `main` that changes `site/`,
+`ros2_ws/` or the workflow itself.
 
 ### Status
 
-**Phase 0 is done (`v0.1.0`).** The repository, development environment, CI
-and site are in place; there are no lessons yet.
+**Phase 0 is done (`v0.1.0`). Phase 1 (Robot Body) is in progress**, with two
+lessons on the site in English and Vietnamese:
+
+| Lesson | What it teaches | What is tested |
+| --- | --- | --- |
+| 01: ROS 2 essentials ([page](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/lessons/01-ros2-essentials/), [folder](lessons/01-ros2-essentials/)) | Nodes, topics, services, parameters, launch files and colcon, with a publisher and a subscriber in Python | Beat-counting logic, launch file, solutions of the code exercises (5 to 7) |
+| 02: Coordinate frames and TF2 ([page](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/lessons/02-tf2/), [folder](lessons/02-tf2/)) | Rigid transforms, the REP-105 frames, static and dynamic transforms, lookups and the TF tree | 2D transform math, and tf2 against the same transforms composed by hand; the exercises have written solutions only |
+
+On every pull request and every push to `main`, the `ci-ros` workflow builds the
+development image and runs `just build`, `just test`, `just lesson 01` and
+`just lesson 02` in it, without a GUI.
+
+Lesson 03 (robot description with URDF) has a
+[plan](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/lesson-03-plan/) but no code yet. Simulation in Gazebo has not
+started. The [roadmap](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/roadmap/) shows every phase.
 
 ### What is in this repository
 
@@ -34,16 +48,19 @@ and site are in place; there are no lessons yet.
 | `CONTRIBUTING.md` | How to contribute |
 | `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1 |
 | `CLAUDE.md` | Working rules for the Claude Code assistant |
-| `.github/` | CI workflows, pull request and issue templates |
+| `.github/` | CI and site deployment workflows, pull request and issue templates |
 | `docker/`, `.devcontainer/` | CPU development image and VS Code devcontainer |
-| `justfile` | Task runner: `just build`, `just test`, `just site-dev`, `just site-build` |
-| `ros2_ws/` | ROS 2 workspace |
+| `justfile` | Task runner: `just build`, `just test`, `just lesson NN`, `just clean`, `just site-dev`, `just site-build` |
+| `lessons/` | One folder per lesson: overview, exercises, solutions and `run.sh`, the headless check |
+| `ros2_ws/` | ROS 2 workspace: `pai_basics` (code and tests of lessons 01 and 02) and `pai_bringup` (still empty) |
 | `site/` | Astro Starlight website (EN/VI) |
 
 ### Setup
 
 The development environment is a Docker image with ROS 2 Jazzy, Gazebo
-Harmonic (via `ros_gz`), `just` and Node.js LTS. It needs only a CPU.
+Harmonic (via `ros_gz`), `just` and Node.js LTS. It also has `xacro`,
+`robot_state_publisher`, RViz, `robot_localization`, `ros2_control`,
+`ros2_controllers` and `gz_ros2_control`. It needs only a CPU.
 
 1. Install [Docker](https://docs.docker.com/get-started/get-docker/) and
    [VS Code](https://code.visualstudio.com/) with the
@@ -80,19 +97,34 @@ Một giáo trình Physical AI mã nguồn mở, kết hợp lý thuyết, thự
 phỏng, để ai cũng có thể học cách robot thông minh cảm nhận, ra quyết định và
 hành động. Bài học được viết bằng tiếng Anh trước, kèm bản dịch tiếng Việt.
 
-Nền tảng dự kiến: ROS 2 Jazzy và Gazebo Harmonic trên Ubuntu 24.04, cùng trang
-tài liệu Astro Starlight.
+Nền tảng: ROS 2 Jazzy và Gazebo Harmonic trên Ubuntu 24.04, cùng trang tài liệu
+Astro Starlight.
 
 ### Website
 
 Đọc giáo trình tại <https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/>.
 Site trong `site/` được build và deploy lên GitHub Pages bởi
-`.github/workflows/pages.yml` mỗi lần push lên `main`.
+`.github/workflows/pages.yml` mỗi lần push lên `main` có thay đổi trong `site/`,
+`ros2_ws/` hoặc chính workflow đó.
 
 ### Trạng thái
 
-**Phase 0 đã xong (`v0.1.0`).** Repo, môi trường phát triển, CI và site đã sẵn
-sàng; chưa có bài học nào.
+**Phase 0 đã xong (`v0.1.0`). Phase 1 (Thân robot) đang làm**, với hai bài học
+trên site bằng tiếng Anh và tiếng Việt:
+
+| Bài | Dạy gì | Phần nào có test |
+| --- | --- | --- |
+| 01: Nền tảng ROS 2 ([trang](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/lessons/01-ros2-essentials/), [thư mục](lessons/01-ros2-essentials/)) | Node, topic, service, parameter, launch file và colcon, với một publisher và một subscriber bằng Python | Phần đếm nhịp, launch file, lời giải các bài tập viết code (5 đến 7) |
+| 02: Hệ tọa độ và TF2 ([trang](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/lessons/02-tf2/), [thư mục](lessons/02-tf2/)) | Phép biến đổi cứng, các frame theo REP-105, transform tĩnh và động, tra cứu transform và cây TF | Phép biến đổi 2D, và tf2 so với cùng các phép biến đổi ghép bằng tay; bài tập chỉ có lời giải viết |
+
+Ở mỗi pull request và mỗi lần push lên `main`, workflow `ci-ros` build image phát
+triển rồi chạy `just build`, `just test`, `just lesson 01` và `just lesson 02`
+trong đó, không cần GUI.
+
+Bài 03 (mô tả robot bằng URDF) đã có
+[kế hoạch](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/project/lesson-03-plan/) (tiếng Anh) nhưng chưa có code. Phần mô
+phỏng trong Gazebo chưa bắt đầu. [Lộ trình](https://nghiep-pham-ecosys.github.io/physic-ai-for-everyone/vi/project/roadmap/) cho biết mọi
+giai đoạn.
 
 ### Repo này có gì
 
@@ -104,16 +136,19 @@ sàng; chưa có bài học nào.
 | `CONTRIBUTING.md` | Hướng dẫn đóng góp |
 | `CODE_OF_CONDUCT.md` | Bộ quy tắc ứng xử Contributor Covenant 2.1 |
 | `CLAUDE.md` | Quy tắc làm việc cho trợ lý Claude Code |
-| `.github/` | Workflow CI, mẫu pull request và issue |
+| `.github/` | Workflow CI và deploy site, mẫu pull request và issue |
 | `docker/`, `.devcontainer/` | Image phát triển CPU và devcontainer cho VS Code |
-| `justfile` | Công cụ chạy lệnh: `just build`, `just test`, `just site-dev`, `just site-build` |
-| `ros2_ws/` | Workspace ROS 2 |
+| `justfile` | Công cụ chạy lệnh: `just build`, `just test`, `just lesson NN`, `just clean`, `just site-dev`, `just site-build` |
+| `lessons/` | Mỗi bài một thư mục: tổng quan, bài tập, lời giải và `run.sh`, phần kiểm tra không cần GUI |
+| `ros2_ws/` | Workspace ROS 2: `pai_basics` (code và test của bài 01 và 02) và `pai_bringup` (còn trống) |
 | `site/` | Website Astro Starlight (EN/VI) |
 
 ### Cài đặt
 
 Môi trường phát triển là một Docker image có sẵn ROS 2 Jazzy, Gazebo Harmonic
-(qua `ros_gz`), `just` và Node.js LTS. Chỉ cần CPU.
+(qua `ros_gz`), `just` và Node.js LTS. Image còn có `xacro`,
+`robot_state_publisher`, RViz, `robot_localization`, `ros2_control`,
+`ros2_controllers` và `gz_ros2_control`. Chỉ cần CPU.
 
 1. Cài [Docker](https://docs.docker.com/get-started/get-docker/) và
    [VS Code](https://code.visualstudio.com/) kèm extension
