@@ -35,7 +35,7 @@ setup(
     zip_safe=True,
     maintainer='Nghiep Pham',
     maintainer_email='65300490+pqnghiep1354@users.noreply.github.com',
-    description='pai_bot in a Gazebo world: world, controllers and launch file.',
+    description='pai_bot in a Gazebo world: world, controllers, sensors and launch files.',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -45,6 +45,8 @@ setup(
     entry_points={
         'console_scripts': [
             'drive_distance = pai_bringup.drive_distance:main',
+            'nearest_obstacle = pai_bringup.nearest_obstacle:main',
+            'obstacle_in_base = pai_bringup.obstacle_in_base:main',
         ],
     },
 )

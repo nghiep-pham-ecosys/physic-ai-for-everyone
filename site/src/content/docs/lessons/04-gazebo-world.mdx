@@ -121,7 +121,7 @@ The times and the end positions depend on your machine, so yours will differ a l
 Read it in this order:
 
 - **`physics`.** The length of one step. A `real_time_factor` of 1.0 asks for a simulation as fast as real time.
-- **The three plugins.** A Gazebo server is almost empty by itself. Without the first plugin there is no physics, and without the second nobody could add the robot.
+- **The plugins.** A Gazebo server is almost empty by itself. Without the first plugin there is no physics, and without the second nobody could add the robot. The last two wait for a robot with sensors, which comes in lesson 05.
 - **The models.** Each one has a collision and a visual with the same shape. The pose of a model is the center of its shape here.
 
 The robot starts at the origin, with 1.67 m of free floor ahead of it. The numbers come from the [design note](/physic-ai-for-everyone/project/pai-bot-design/). Gazebo can check the file without starting it:

@@ -3,9 +3,9 @@ title: 'Design note: pai_bot'
 description: Every number of the course robot, where it comes from, and the checks it passes.
 ---
 
-This note holds every number of `pai_bot`, the course robot, and of the world it drives in. The description in `ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro` uses these numbers and no others. So do the world, the controllers and the friction in `ros2_ws/src/pai_bringup`. `just test` compares the files with this note and fails if they differ.
+This note holds every number of `pai_bot`, the course robot, and of the world it drives in. The description in `ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro` uses these numbers and no others. So do the world, the controllers, the friction and the sensors in `ros2_ws/src/pai_bringup`. `just test` compares the files with this note and fails if they differ.
 
-[Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/) builds the robot from this note. [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/) builds the world and drives the robot in it.
+[Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/) builds the robot from this note. [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/) builds the world and drives the robot in it. [Lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/) adds the sensors.
 
 Units are meters and kilograms. Frames follow [REP-103](https://www.ros.org/reps/rep-0103.html): x forward, y left, z up. The origin is `base_link`, halfway between the centers of the two drive wheels.
 
@@ -91,12 +91,49 @@ The controllers, in `config/controllers.yaml`:
 
 Wheel radius and wheel separation are missing here on purpose. The launch file reads them from the description and passes them to the controller, so there is no second copy.
 
+## Chosen numbers for the sensors
+
+Claude chose these while writing lesson 05. They are **not part of the approved list**, and the owner can change them. None of them is from the data sheet of a real sensor. They are round numbers that suit this robot and this world.
+
+The robot with sensors is `urdf/pai_bot_sensors.urdf.xacro`. The lidar:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `lidar_z` | 0.04 | m | Height of the scan above the frame `sensor`. That is 0.02 m above the mount, which leaves room for a housing. Level with the frame itself, the rays would graze the top of the body |
+| `lidar_rate` | 10 | Hz | Scans per second. At full speed the robot moves 0.05 m between two scans, which is small next to its length of 0.36 m |
+| `lidar_samples` | 360 | - | Rays in one full turn, so one per degree. One ray points straight ahead, and no direction is measured twice |
+| `lidar_min_range` | 0.10 | m | The lidar cannot measure closer than this. It is less than the distance to the outer side of a wheel, 0.155 m, so the lidar can see everything beside the wheels. Ahead there is a blind strip (see below) |
+| `lidar_max_range` | 8.0 | m | About three times the distance to the furthest corner of an obstacle, 2.7 m from the start. Directions without an obstacle still read "nothing" |
+| `lidar_noise` | 0.01 | m | Standard deviation of each range. Large enough to see in the data, and small next to the robot |
+
+The IMU sits in the mount, in the frame `sensor`:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `imu_period` | 0.007 | s | Time between two measurements, about 143 per second. It must not fit into the 0.010 s of a control step (see below) |
+| `gyro_noise` | 0.005 | rad/s | Standard deviation on each axis. 0.3 % of `max_turn_rate`: visible at rest, small in a turn |
+| `accel_noise` | 0.05 | m/s² | Standard deviation on each axis. 5 % of `max_accel` |
+
+Four choices have no number of their own:
+
+- **No shape and no mass.** The lidar is only a frame, `lidar_link`. So the mass of the robot and its braking limit stay as they are. A real lidar is a weight high on the robot, and the braking limit would have to be computed again.
+- **No orientation from the IMU.** The simulator could report the exact orientation, without any error. A real IMU has to estimate it. So it is turned off, and the topic is called `imu/data_raw`, the name that [REP-145](https://www.ros.org/reps/rep-0145.html) gives to data without an orientation.
+- **No bias.** The noise has a mean of zero. A real gyroscope also has a small error that changes slowly. The lesson about state estimation can add one.
+- **Quality of service.** The bridge publishes with the default settings, and subscribers use the sensor data profile, as [REP-2003](https://www.ros.org/reps/rep-2003.html) asks.
+
+### Why the IMU does not run at 100 Hz
+
+The controller changes the wheel speed 100 times per second. The simulated wheel then follows within about 0.002 s and keeps its speed for the other 0.008 s. So the robot speeds up in small jerks of up to 6.5 m/s², which average to 1 m/s². The simulated accelerometer does not average. It reports what happens at one instant.
+
+At 100 Hz it looks at the same moment of every control step. In a test that moment was always between two jerks, and the robot reached full speed while its accelerometer showed zero. With 0.007 s, the measurements fall on each millisecond of the control step in turn. Single values then jump, but their average is right.
+
 ## Frames
 
 - **`base_link` is on the wheel axis.** [REP-105](https://www.ros.org/reps/rep-0105.html) allows any place on the base. A robot with two drive wheels turns about a point on this axis, so the wheels and the odometry are simplest from here.
 - **The body is its own link, `body_link`.** `base_link` is the root and has no mass. The parser behind `robot_state_publisher` [warns when the root link has an inertia](https://github.com/ros/kdl_parser/blob/jazzy/kdl_parser/src/kdl_parser.cpp) and advises an extra link.
 - **There is no `base_footprint`.** [REP-120](https://www.ros.org/reps/rep-0120.html) defines that frame for humanoid robots, as the position on the floor below a base that sways. The base of `pai_bot` stays 0.05 m above a flat floor, and nothing in the course needs a second frame there.
-- **`sensor` is the frame of the mount.** It lies on top of the body, in the middle of the underside of the mount.
+- **`sensor` is the frame of the mount.** It lies on top of the body, in the middle of the underside of the mount. The IMU measures there.
+- **`lidar_link` is the point from which the lidar measures.** It is `lidar_z` above `sensor`, with the same directions. Only the robot with sensors has it.
 
 ## Derived numbers
 
@@ -147,6 +184,20 @@ The same limit applies when the robot speeds up in reverse. With the body center
 | `timeout_distance` | 0.375 | m | The longest way without a new command, at full speed: 0.50 · 0.50, then `stop_distance` |
 | `free_path` | 1.67 | m | From the front of the body to the front of the box, at the start |
 
+## Derived numbers for the sensors
+
+`just test` computes these as well. The distances are measured from the lidar, with the robot at the start.
+
+| Name | Value | Unit | Meaning |
+| --- | --- | --- | --- |
+| `scan_height` | 0.190 | m | Height of the scan above the ground. All obstacles are 0.50 m high, so the lidar sees them |
+| `box_distance` | 1.70 | m | Straight ahead, to the box |
+| `wall_distance` | 0.95 | m | To the right, to the wall. It is the nearest obstacle |
+| `blind_strip` | 0.07 | m | Ahead of the body, closer than `lidar_min_range`: 0.10 - (0.13 - 0.10) |
+| `scan_travel` | 0.05 | m | Way between two scans at full speed |
+| `scan_turn` | 8.6 | degrees | Turn between two scans at full turn rate |
+| `ray_gap` | 0.030 | m | Distance between two rays at the box. A thinner obstacle can stay unseen there |
+
 ## Checks
 
 | Check | Result |
@@ -187,3 +238,23 @@ These were measured once:
   The caster starts to lift between 4.4 and 4.8 m/s². The calculation says 4.58 m/s². From 0.50 m/s the robot fell back on its caster each time.
 - **The caster friction works.** With wheels that have no grip, and gravity tilted by 5°, the robot slid at 0.823 m/s². The calculation, with 32 % of the weight on the caster, gives 0.824 m/s². With a caster friction of 0.05 it was 0.698 m/s² against 0.699 m/s².
 - **The robot turns further than its odometry says.** Turning on the spot, the true angle was 8 to 11 % larger than the angle from the wheels. With wheels only 0.002 m thick, the two were equal. The controller assumes that each wheel touches the ground at its center, and a wide wheel does not have to. Driving straight is not affected: after 1 m the two differ by less than 0.001 m. The turn error matters for the odometry lessons in P2.
+
+## What the simulated sensors showed
+
+Measured on 2026-12-28 in the development image, on a processor without a graphics card (`GL_RENDERER` is `llvmpipe`). `just test` repeats these on every run:
+
+| Check | Result |
+| --- | --- |
+| Every lidar ray matches the world | All 360 rays, before and after a drive. Rays that pass the edge of an obstacle are left out, because both answers are right there |
+| The noise is the one that was asked for | The scatter of the ranges is `lidar_noise`. The IMU has `gyro_noise` and `accel_noise` on each axis |
+| The IMU at rest | No turning, and 9.8 m/s² upwards |
+| The accelerometer feels the drive | Acceleration, added up over time, gives the change of speed: 0.5 m/s, within 0.11 m/s on average over four changes |
+| The gyroscope is right about the turn | It agrees with the true angle. The wheels do not (see above) |
+
+These were measured once or twice:
+
+- **Three answers for one turn.** After 1 rad/s for 2 s, the wheels said 1.980 rad, the gyroscope 2.172 rad, and Gazebo 2.173 rad.
+- **The ranges have a small error besides the noise.** Gazebo reads them from an image. Averaged over 40 scans, rays that hit a surface squarely were off by less than 0.01 m. Rays that graze the far end of the wall were off by up to 0.03 m.
+- **The jerks make the accelerometer inexact.** In 48 changes of speed by 0.5 m/s, the added acceleration was off by 0.044 m/s (standard deviation) and by 0.12 m/s at most. The IMU noise alone would give about 0.004 m/s.
+- **Very close obstacles disappear.** A block 0.08 m ahead of the lidar gave `-inf`, as [REP-117](https://www.ros.org/reps/rep-0117.html) asks. At 0.03 m, where the robot touches it, most rays gave `inf`, as if the way were free. A program must not rely on `-inf` to notice a contact.
+- **Starting takes longer.** Gazebo pauses the simulation for some seconds while it prepares to draw. In one of the first runs this took longer than the 5 s that a controller has to start, and the robot had no drive. The launch file now allows 30 s.

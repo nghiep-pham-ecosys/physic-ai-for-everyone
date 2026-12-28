@@ -57,13 +57,13 @@ def _seconds(stamp):
 class Simulation:
     """One running launch file and everything heard from it."""
 
-    def __init__(self, domain_id, log_path, *launch_arguments):
+    def __init__(self, domain_id, log_path, *launch_arguments, launch_file='sim.launch.py'):
         """Start the launch file in its own process group and listen to it."""
         self._log_path = log_path
         partition = f'pai_test_{domain_id}_{os.getpid()}'
         with log_path.open('w') as output:
             self._launch = subprocess.Popen(
-                ['ros2', 'launch', 'pai_bringup', 'sim.launch.py', *launch_arguments],
+                ['ros2', 'launch', 'pai_bringup', launch_file, *launch_arguments],
                 env=dict(os.environ, ROS_DOMAIN_ID=str(domain_id), GZ_PARTITION=partition),
                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         self.now = None      # simulation time

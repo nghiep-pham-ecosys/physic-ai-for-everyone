@@ -121,7 +121,7 @@ Thời gian và vị trí cuối phụ thuộc vào máy, nên của bạn sẽ 
 Hãy đọc theo thứ tự này:
 
 - **`physics`.** Độ dài một bước. `real_time_factor` bằng 1.0 yêu cầu mô phỏng chạy nhanh bằng thời gian thực.
-- **Ba plugin.** Bản thân Gazebo server gần như trống rỗng. Thiếu plugin đầu tiên thì không có vật lý, thiếu plugin thứ hai thì không ai thêm được robot.
+- **Các plugin.** Bản thân Gazebo server gần như trống rỗng. Thiếu plugin đầu tiên thì không có vật lý, thiếu plugin thứ hai thì không ai thêm được robot. Hai plugin cuối chờ một robot có cảm biến, sẽ có ở bài 05.
 - **Các model.** Mỗi model có collision và visual cùng một hình. Ở đây, vị trí của model là tâm của hình.
 
 Robot bắt đầu ở gốc tọa độ, phía trước có 1.67 m sàn trống. Các con số lấy từ [bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/) (tiếng Anh). Gazebo có thể kiểm tra file mà không cần khởi động nó:
