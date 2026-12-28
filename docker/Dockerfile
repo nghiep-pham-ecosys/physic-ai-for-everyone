@@ -19,7 +19,9 @@ ARG NODE_SHA256_ARM64=dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13f
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# ROS 2 / Gazebo Harmonic integration and tools
+# ROS 2 / Gazebo Harmonic integration and tools.
+# slam_toolbox and the parts of Nav2 that phase 2 uses. Not nav2_bringup: it also brings
+# robots, planners and controllers that the course does not use.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-ros-gz \
       ros-jazzy-xacro \
@@ -29,6 +31,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-ros2-control \
       ros-jazzy-ros2-controllers \
       ros-jazzy-gz-ros2-control \
+      ros-jazzy-slam-toolbox \
+      ros-jazzy-nav2-amcl \
+      ros-jazzy-nav2-behaviors \
+      ros-jazzy-nav2-bt-navigator \
+      ros-jazzy-nav2-controller \
+      ros-jazzy-nav2-lifecycle-manager \
+      ros-jazzy-nav2-map-server \
+      ros-jazzy-nav2-navfn-planner \
+      ros-jazzy-nav2-planner \
+      ros-jazzy-nav2-regulated-pure-pursuit-controller \
+      ros-jazzy-nav2-simple-commander \
       just \
       sudo \
       curl \

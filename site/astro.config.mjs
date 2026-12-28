@@ -45,7 +45,7 @@ export default defineConfig({
         {
           label: 'Project',
           translations: { vi: 'Dự án' },
-          items: ['project/roadmap', 'project/pai-bot-design', 'project/lesson-03-plan'],
+          items: ['project/roadmap', 'project/pai-bot-design', 'project/lesson-03-plan', 'project/phase-2-plan'],
         },
       ],
     }),

@@ -63,7 +63,8 @@ Next is phase 2, navigation, which has not started. The
 The development environment is a Docker image with ROS 2 Jazzy, Gazebo
 Harmonic (via `ros_gz`), `just` and Node.js LTS. It also has `xacro`,
 `robot_state_publisher`, RViz, `robot_localization`, `ros2_control`,
-`ros2_controllers` and `gz_ros2_control`. It needs only a CPU.
+`ros2_controllers`, `gz_ros2_control`, `slam_toolbox` and parts of Nav2. It needs
+only a CPU.
 
 1. Install [Docker](https://docs.docker.com/get-started/get-docker/) and
    [VS Code](https://code.visualstudio.com/) with the
@@ -153,7 +154,8 @@ Tiếp theo là giai đoạn 2, điều hướng, hiện chưa bắt đầu.
 Môi trường phát triển là một Docker image có sẵn ROS 2 Jazzy, Gazebo Harmonic
 (qua `ros_gz`), `just` và Node.js LTS. Image còn có `xacro`,
 `robot_state_publisher`, RViz, `robot_localization`, `ros2_control`,
-`ros2_controllers` và `gz_ros2_control`. Chỉ cần CPU.
+`ros2_controllers`, `gz_ros2_control`, `slam_toolbox` và một số phần của Nav2.
+Chỉ cần CPU.
 
 1. Cài [Docker](https://docs.docker.com/get-started/get-docker/) và
    [VS Code](https://code.visualstudio.com/) kèm extension
