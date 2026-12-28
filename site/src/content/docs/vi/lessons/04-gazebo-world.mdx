@@ -4,6 +4,9 @@ description: Một thế giới nhỏ, thời gian mô phỏng, cầu nối sang
 ---
 
 import { Code } from '@astrojs/starlight/components';
+import Recording from '../../../../components/Recording.astro';
+import video from '../../../../assets/recordings/lesson-04.mp4';
+import still from '../../../../assets/recordings/lesson-04.jpg';
 import world from '../../../../../../ros2_ws/src/pai_bringup/worlds/pai_world.sdf?raw';
 import robot from '../../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro?raw';
 import controllers from '../../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
@@ -13,6 +16,14 @@ import launchFile from '../../../../../../ros2_ws/src/pai_bringup/launch/sim.lau
 **Sau bài này bạn có thể** đọc một thế giới Gazebo, khởi động nó không cần GUI, đặt robot vào đó, giải thích thời gian mô phỏng và cầu nối, và lái robot bằng `ros2_control`.
 
 **Bạn cần** học xong [Bài 03](/physic-ai-for-everyone/vi/lessons/03-robot-description/). Không cần GPU.
+
+<Recording
+  video={video}
+  still={still}
+  description="Video mô phỏng, nhìn từ trên cao và từ bên cạnh. Trên sàn xám có một cái hộp đỏ, một hình trụ xanh dương và một bức tường dài. pai_bot, robot dẹt màu xám có hai bánh đen, chạy thẳng về phía cái hộp, phanh trước nó rồi quay trái tại chỗ. Robot không chạm vào vật nào."
+>
+  Mô phỏng của bài này: `pai_bot` chạy về phía cái hộp với vận tốc 0.4 m/s, dừng cách nó khoảng 0.5 m rồi quay trái. Video phát đúng tốc độ thật: 1 s video là 1 s thời gian mô phỏng. Chỉ để ghi hình, chúng tôi thêm một camera và bóng đổ vào thế giới.
+</Recording>
 
 ## Lý thuyết
 

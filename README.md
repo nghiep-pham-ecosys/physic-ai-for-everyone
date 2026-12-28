@@ -56,6 +56,7 @@ Next is phase 2, navigation, which has not started. The
 | `lessons/` | One folder per lesson: overview, exercises, solutions and `run.sh`, the headless check |
 | `ros2_ws/` | ROS 2 workspace: `pai_basics` (code and tests of lessons 01 and 02), `pai_description` (the robot `pai_bot`, lesson 03) and `pai_bringup` (the Gazebo world, the drive and the sensors, lessons 04 and 05) |
 | `site/` | Astro Starlight website (EN/VI) |
+| `tools/record/` | Records the simulation videos of lessons 04 and 05 |
 
 ### Setup
 
@@ -145,6 +146,7 @@ Tiếp theo là giai đoạn 2, điều hướng, hiện chưa bắt đầu.
 | `lessons/` | Mỗi bài một thư mục: tổng quan, bài tập, lời giải và `run.sh`, phần kiểm tra không cần GUI |
 | `ros2_ws/` | Workspace ROS 2: `pai_basics` (code và test của bài 01 và 02), `pai_description` (robot `pai_bot`, bài 03) và `pai_bringup` (thế giới Gazebo, hệ truyền động và cảm biến, bài 04 và 05) |
 | `site/` | Website Astro Starlight (EN/VI) |
+| `tools/record/` | Ghi các video mô phỏng của bài 04 và 05 |
 
 ### Cài đặt
 

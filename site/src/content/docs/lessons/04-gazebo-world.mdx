@@ -4,6 +4,9 @@ description: A small world, simulation time, the bridge to ROS 2, and a robot th
 ---
 
 import { Code } from '@astrojs/starlight/components';
+import Recording from '../../../components/Recording.astro';
+import video from '../../../assets/recordings/lesson-04.mp4';
+import still from '../../../assets/recordings/lesson-04.jpg';
 import world from '../../../../../ros2_ws/src/pai_bringup/worlds/pai_world.sdf?raw';
 import robot from '../../../../../ros2_ws/src/pai_bringup/urdf/pai_bot_sim.urdf.xacro?raw';
 import controllers from '../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
@@ -13,6 +16,14 @@ import launchFile from '../../../../../ros2_ws/src/pai_bringup/launch/sim.launch
 **After this lesson you can** read a Gazebo world, start it without a GUI, put a robot in it, explain simulation time and the bridge, and drive the robot with `ros2_control`.
 
 **You need** [Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/). No GPU.
+
+<Recording
+  video={video}
+  still={still}
+  description="Video of the simulation, seen from above and from the side. A gray floor carries a red box, a blue cylinder and a long wall. pai_bot, a flat gray robot with two black wheels, drives straight towards the box, brakes before it and turns left on the spot. It touches nothing."
+>
+  The simulation of this lesson: `pai_bot` drives towards the box at 0.4 m/s, stops about 0.5 m before it and turns left. The video plays at real speed: 1 s of video is 1 s of simulation time. For the recording only, we added a camera and shadows to the world.
+</Recording>
 
 ## Theory
 
