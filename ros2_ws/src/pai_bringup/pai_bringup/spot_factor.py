@@ -75,8 +75,8 @@ class SpotFactor(Node):
     def _on_pose(self, time, pose):
         if self._last is not None:
             self._turned += math.remainder(pose.yaw - self._last, math.tau)
+        self._seen_at = time  # first: _step runs in another thread and starts when _last is set
         self._last = pose.yaw
-        self._seen_at = time
 
     def _step(self):
         if None in (self._wheels, self._way, self._last):

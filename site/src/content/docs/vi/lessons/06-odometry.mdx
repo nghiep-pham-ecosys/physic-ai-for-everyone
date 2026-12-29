@@ -174,5 +174,7 @@ Phần sai số còn lại không đến từ một con số sai. Đơn giản l
 | `compare_odometry` cứ báo `waiting for` | Một topic trong danh sách không có message | `ros2 topic list` cho biết các tên. `wheel_odometry` phát trên `/<tên node>/odom` |
 | Nó chờ `the true pose` | Nó chạy trong một Gazebo partition khác với mô phỏng | Dùng cùng một `GZ_PARTITION` ở mọi terminal, hoặc không đặt ở đâu cả |
 | `drive_route` báo `no true pose from Gazebo: waiting` | Message từ Gazebo bị thiếu trong chốc lát. Robot dừng lại, vì với một pose cũ nó sẽ chạy quá góc rẽ tiếp theo | Hãy chờ. Nó tự chạy tiếp |
-| `compare_odometry` không in kết quả | Một `drive_route` vẫn đang chạy, nên lần chạy chưa kết thúc | Chờ nó xong, hoặc dừng nó bằng Ctrl+C |
+| `compare_odometry` không in kết quả | Một `drive_route` vẫn đang chạy, nên lần chạy chưa kết thúc | Chờ nó xong. Có thể dừng nó bằng Ctrl+C, nhưng khi đó kết quả chỉ tính cho phần robot đã đi |
+| `compare_odometry` dừng với lỗi `no complete comparison` | Các message cuối của một odometry không tới | Kiểm tra node của nó còn chạy không, rồi cho robot chạy lại |
+| `spot_factor` dừng với lỗi `no true pose from Gazebo … start again` | Một phần của vòng quay không được đo | Chạy lại nó |
 | `drive_route` không làm gì | Mô phỏng hoặc controller chưa chạy | Khởi động `sim.launch.py` trước |

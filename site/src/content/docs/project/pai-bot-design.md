@@ -165,7 +165,7 @@ Claude chose these while writing the lesson. The owner approved them on 2026-12-
 | `route_facing` | 0.01 | rad | At the end, the robot turns until it faces its first direction this closely |
 | `route_stale` | 0.2 | s | Without a newer true pose for this long, the robot stops and waits. In this time it drives 0.06 m, less than `route_reached`, so it cannot miss a corner. The comparison leaves out longer gaps |
 
-These are **not approved yet**. Claude chose them while writing and reviewing the lesson:
+Claude chose these while writing and reviewing the lesson. The owner approved them on 2026-12-29:
 
 | Name | Value | Unit | Reason |
 | --- | --- | --- | --- |
