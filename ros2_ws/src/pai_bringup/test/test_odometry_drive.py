@@ -34,6 +34,7 @@ from simulation import CONTROLLERS, Simulation
 
 DOMAIN_ID = 72  # its own, so that these tests cannot hear other ROS 2 nodes on the machine
 N = note_numbers('Chosen numbers for the odometry')
+LIMIT_S = N['drive_limit']  # of real time, for one drive on a busy machine
 CONTROLLER = '/diff_drive_controller/odom'
 Result = namedtuple('Result', 'x y heading off turned')
 
@@ -81,7 +82,25 @@ def _kill(program):
     program.wait()
 
 
-def _drive(sim, folder, *arguments):
+def _numbers(report, name):
+    """Return the numbers with a decimal point in the line of the report with this name."""
+    line = next(line for line in report.splitlines() if line.startswith(name + ' '))
+    return [float(number) for number in re.findall(r'-?\d+\.\d+', line)]
+
+
+def _pause(sim, program):
+    """Freeze the driver in the middle of the drive, longer than compare_odometry waits."""
+    sim.wait(lambda: sim.truth[-1].x < -LENGTH / 2, 'the middle of the drive', LIMIT_S)
+    os.killpg(program.pid, signal.SIGSTOP)
+    try:
+        sim.run_for(4.0)
+        # The robot stood still for a while. That is not the end of the drive.
+        assert sim.truth[-1].x == pytest.approx(sim.truth[-60].x, abs=0.001)
+    finally:
+        os.killpg(program.pid, signal.SIGCONT)
+
+
+def _drive(sim, folder, *arguments, pause=False):
     """Drive the route once; return {topic: result} from the report of compare_odometry."""
     topics = ['/uncorrected/odom', '/corrected/odom', CONTROLLER]
     report = folder / 'report'
@@ -89,7 +108,10 @@ def _drive(sim, folder, *arguments):
     try:
         sim.wait(lambda: 'watching' in report.read_text(), 'compare_odometry is ready')
         programs.append(_start(folder / 'drive', 'drive_route', *arguments))
-        sim.wait(lambda: programs[1].poll() is not None, 'the end of the drive')
+        if pause:
+            _pause(sim, programs[1])
+            assert programs[0].poll() is None, report.read_text()
+        sim.wait(lambda: programs[1].poll() is not None, 'the end of the drive', LIMIT_S)
         assert programs[1].returncode == 0, (folder / 'drive').read_text()
         sim.wait(lambda: programs[0].poll() is not None, 'the report')
         assert programs[0].returncode == 0, report.read_text()
@@ -98,11 +120,13 @@ def _drive(sim, folder, *arguments):
             _kill(program)
     text = report.read_text()
     print(text)
+    # A report about a part of the drive would be worth nothing.
+    x, y, heading = _numbers(text, 'truth')
+    assert math.hypot(x, y) <= N['home_position']
+    assert abs(heading) <= N['home_heading']
     found = {}
     for topic in topics:
-        line = next(line for line in text.splitlines() if line.startswith(topic + ' '))
-        numbers = [float(n) for n in re.findall(r'-?\d+\.\d+', line)]
-        found[topic] = Result(*numbers[:5])
+        found[topic] = Result(*_numbers(text, topic)[:5])
     found['apart'] = float(re.search(
         rf'^/corrected/odom and {CONTROLLER}: at most (\d+\.\d+) m', text, re.MULTILINE)[1])
     return found
@@ -161,7 +185,7 @@ def test_exercise_2_turns_on_the_spot_need_a_smaller_factor(sim, tmp_path):
 
 
 def test_exercise_1_the_other_direction_errs_to_the_other_side(sim, drive, tmp_path):
-    other = _drive(sim, tmp_path, '-p', 'other_direction:=true')
+    other = _drive(sim, tmp_path, '-p', 'other_direction:=true', pause=True)
     first, second = drive['/uncorrected/odom'], other['/uncorrected/odom']
     # With left turns the wheels place the robot to the right, and the other way round.
     assert first.y < -0.2

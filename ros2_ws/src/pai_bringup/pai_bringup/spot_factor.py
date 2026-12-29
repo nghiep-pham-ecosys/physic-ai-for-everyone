@@ -19,6 +19,7 @@ import signal
 import sys
 
 from geometry_msgs.msg import TwistStamped
+from pai_bringup.route import STALE
 from pai_bringup.true_pose import TruePose
 from pai_bringup.wheels import wheel_size
 import rclpy
@@ -29,6 +30,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
+# The source of these numbers is the design note on the site: project/pai-bot-design.
 TURN_RATE = 1.0    # rad/s
 TURN = math.tau    # rad, one full turn to each side
 SETTLE_S = 1.0     # s of simulation time to come to rest
@@ -49,6 +51,7 @@ class SpotFactor(Node):
         super().__init__(
             'spot_factor', parameter_overrides=[Parameter('use_sim_time', value=True)])
         self._wheels = self._way = self._last = None
+        self._seen_at = 0.0  # simulation time of the newest true pose
         self._turned = 0.0  # adds up over full turns, unlike a yaw between -pi and pi
         self._sides = [1.0, -1.0]
         self._start = self._stopped = None
@@ -69,15 +72,23 @@ class SpotFactor(Node):
         self._way = (msg.position[msg.name.index('right_wheel_joint')]
                      - msg.position[msg.name.index('left_wheel_joint')])
 
-    def _on_pose(self, _, pose):
+    def _on_pose(self, time, pose):
         if self._last is not None:
             self._turned += math.remainder(pose.yaw - self._last, math.tau)
         self._last = pose.yaw
+        self._seen_at = time
 
     def _step(self):
         if None in (self._wheels, self._way, self._last):
             return
         now = self.get_clock().now()
+        age = now.nanoseconds * 1e-9 - self._seen_at
+        if age > STALE:
+            # Part of the turn would be missing, and the factor would be wrong.
+            stop = TwistStamped()
+            stop.header.stamp = now.to_msg()
+            self._publisher.publish(stop)
+            raise SystemExit(f'no true pose from Gazebo for {age:.1f} s: start again')
         if self._start is None:
             self._start = self._way, self._turned
         way, turned = self._way - self._start[0], self._turned - self._start[1]

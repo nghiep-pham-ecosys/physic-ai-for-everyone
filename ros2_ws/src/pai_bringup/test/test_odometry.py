@@ -18,7 +18,7 @@ import math
 from pathlib import Path
 
 from files import note_numbers
-from pai_bringup import route
+from pai_bringup import compare_odometry, route, spot_factor
 from pai_bringup.compare_odometry import compare, GAP_S, gaps, pose_at
 from pai_bringup.odometry import advance, between, difference, Pose, seen_from
 from pai_bringup.spot_factor import factor
@@ -104,6 +104,13 @@ def test_a_gap_in_the_truth_is_reported_and_left_out():
     assert end == most == (0.0, 0.0)
 
 
+def test_a_track_that_ends_early_is_an_error():
+    truth = [(t / 10, Pose(t / 10, 0.0, 0.0)) for t in range(51)]
+    compare(truth, truth[:-1])  # the last message may be on its way
+    with pytest.raises(ValueError, match='ends 2.0 s before the end of the truth'):
+        compare(truth, truth[:-20])
+
+
 def test_a_comparison_without_common_time_is_an_error():
     track = [(0.0, HOME), (1.0, HOME)]
     with pytest.raises(ValueError, match='no time in common'):
@@ -156,11 +163,19 @@ def test_the_route_is_the_one_of_the_note():
     assert route.STALE == N['route_stale'] == GAP_S
 
 
+def test_the_other_numbers_of_the_programs_are_those_of_the_note():
+    assert (compare_odometry.MOVED, compare_odometry.STILL_S, compare_odometry.LATE_S) == (
+        N['compare_moved'], N['compare_still'], N['compare_late'])
+    assert (spot_factor.TURN_RATE, spot_factor.SETTLE_S) == (
+        N['spot_turn_rate'], N['spot_settle'])
+
+
 def test_run_sh_uses_the_numbers_of_the_note():
     script = next(p for p in Path(__file__).resolve().parents if (p / 'lessons').is_dir())
     text = (script / 'lessons/06-odometry/run.sh').read_text()
     for name in ['separation_factor', 'corrected_position', 'corrected_heading',
-                 'uncorrected_position', 'same_position']:
+                 'uncorrected_position', 'same_position', 'home_position', 'home_heading',
+                 'drive_limit']:
         found = [float(line.split('=')[1].split()[0]) for line in text.splitlines()
                  if line.startswith(f'{name}=')]
         assert found == [N[name]], name

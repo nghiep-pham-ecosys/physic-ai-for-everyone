@@ -9,6 +9,9 @@ uncorrected_position=0.40  # m, at least
 corrected_position=0.15    # m, at most
 corrected_heading=6        # degrees, at most
 same_position=0.01         # m, at most
+home_position=0.10         # m, at most: where the true drive must end
+home_heading=2             # degrees, at most
+drive_limit=240            # s of real time for the drive
 
 export ROS_DOMAIN_ID=73
 export GZ_PARTITION="pai_lesson_06_$$"  # keeps other Gazebo programs on this machine out
@@ -120,16 +123,21 @@ echo "all three odometries and the true pose arrive"
 
 echo "--- 3/5 drive around a rectangle of 3.0 m by 2.5 m (about 50 s)"
 start drive ros2 run pai_bringup drive_route
-wait_for 240 "the robot did not come back" says drive 'back at the start'
-wait_for 30 "no report from compare_odometry" says compare "^/corrected/odom and $controller"
+wait_for "$drive_limit" "the robot did not come back" says drive 'back at the start'
+wait_for 60 "no report from compare_odometry" says compare "^/corrected/odom and $controller"
 grep -E '^(truth|note|/)' "$work/compare.log"
 
 echo "--- 4/5 how far is each one off?"
 value() {  # topic, words before the number
     grep "^$1 " "$work/compare.log" | grep -oE "$2 +-?[0-9.]+" | grep -oE '[-0-9.]+$'
 }
-turned_off() { grep "^$1 " "$work/compare.log" | sed -E 's/.*end: [0-9.]+ m ([0-9.]+) deg.*/\1/'; }
+# compare_odometry must have seen the whole drive, and that ends where it began.
 holds() { awk "BEGIN {exit !($1)}"; }
+x=$(value truth x) y=$(value truth y) heading=$(value truth heading) || true
+{ [ -n "$x" ] && [ -n "$y" ] && [ -n "$heading" ] \
+    && holds "sqrt(($x)^2 + ($y)^2) <= $home_position && ($heading)^2 <= $home_heading^2"; } \
+    || fail "the report is not about a whole drive: it ends at x=$x y=$y, heading $heading"
+turned_off() { grep "^$1 " "$work/compare.log" | sed -E 's/.*end: [0-9.]+ m ([0-9.]+) deg.*/\1/'; }
 
 off=$(value /uncorrected/odom 'end:')
 holds "$off > $uncorrected_position" \

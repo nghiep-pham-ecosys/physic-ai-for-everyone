@@ -29,9 +29,13 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
+# The source of these numbers is the design note on the site: project/pai-bot-design.
 GAP_S = 0.2     # s: between two true poses further apart than this, the truth is unknown
 MOVED = 0.01    # m or rad: less than this counts as standing still
 STILL_S = 1.0   # s of simulation time
+LATE_S = 5.0    # s of simulation time to wait for the last messages of an odometry
+
+DRIVER = 'drive_route'
 
 
 def pose_at(track, time):
@@ -54,8 +58,12 @@ def compare(truth, believed):
 
     Both tracks are seen from where they start, because an odometry does not know where the
     robot stands in the world. Times in a gap of the truth are left out. The errors are
-    (at the end, largest on the way), each as (meters, radians).
+    (at the end, largest on the way), each as (meters, radians). A track that stops before
+    the truth does is an error: nobody knows how far off it would be at the end.
     """
+    early = truth[-1][0] - believed[-1][0]
+    if early > GAP_S:
+        raise ValueError(f'the track ends {early:.1f} s before the end of the truth')
     start = max(truth[0][0], believed[0][0])
     missing = gaps(truth)
     inside = [item for item in believed if start < item[0] < truth[-1][0]
@@ -70,7 +78,13 @@ def compare(truth, believed):
 
 
 class CompareOdometry(Node):
-    """Record until the robot has moved and stands still again, then print the errors."""
+    """
+    Record until the drive is over, then print the errors.
+
+    Standing still is not enough: drive_route also stops the robot when it has no true pose,
+    and goes on later. So the drive is over when the robot has moved, stands still, and no
+    drive_route is running.
+    """
 
     def __init__(self):
         """Listen to the topics of the parameter and to Gazebo."""
@@ -109,12 +123,21 @@ class CompareOdometry(Node):
         if max(difference(pose, self._rest[1])) > MOVED:
             self._moving = True
             self._rest = time, pose
-        elif self._moving and time - self._rest[0] > STILL_S:
-            self._report()
-            raise SystemExit(0)
+            return
+        still = time - self._rest[0]
+        if not self._moving or still < STILL_S or DRIVER in self.get_node_names():
+            return
+        late = [topic for topic, track in self._tracks.items() if time - track[-1][0] > GAP_S]
+        if late and still < LATE_S:
+            return
+        try:
+            self._report(time)
+        except ValueError as error:
+            raise SystemExit(f'no complete comparison: {error} ({", ".join(late)})') from error
+        raise SystemExit(0)
 
-    def _report(self):
-        truth = list(self._truth)
+    def _report(self, time):
+        truth = [item for item in self._truth if item[0] <= time]
         end = seen_from(truth[0][1], truth[-1][1])
         print(_line('truth', end), flush=True)
         for topic, track in self._tracks.items():

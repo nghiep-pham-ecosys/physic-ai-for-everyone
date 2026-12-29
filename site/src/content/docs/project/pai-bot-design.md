@@ -138,7 +138,7 @@ The owner approved the numbers in this table on 2026-12-29:
 | `separation_factor` | 0.92 | - | `wheel_separation_multiplier` of the controller. A compromise: the best factor depends on the drive (see [What the odometry showed](#what-the-odometry-showed)) |
 | `corrected_position` | 0.15 | m | With the factor, the largest position error at the end of the test drive. Fixed before we drove with 0.92 |
 | `corrected_heading` | 6 | degrees | The same for the heading |
-| `pose_variance_xy` | 0.0011 | m² | Position, along x and along y. Mean squared error over six drives; its root is 0.034 m |
+| `pose_variance_xy` | 0.0011 | m² | Position, along x and along y. Mean squared error over six drives; its root is 0.033 m |
 | `pose_variance_yaw` | 0.0010 | rad² | Heading, from the same drives; its root is 0.032 rad |
 | `twist_variance_x` | 0.0001 | m²/s² | Forward speed. Measured 0.000091, rounded up |
 | `twist_variance_yaw` | 0.0011 | rad²/s² | Turn rate; its root is 0.033 rad/s |
@@ -151,7 +151,7 @@ These come from the approved plan of phase 2 and from the task of lesson 06:
 | `uncorrected_position` | 0.40 | m | Without the factor, the test drive must end further off than this. Otherwise it would not show the problem |
 | `same_position` | 0.01 | m | Largest distance between the node of the lesson and the controller, with the same factor. At the end, and also on the way: the route is closed, so a node that mirrors the way would end in the right place too |
 
-These are **not approved yet**. Claude chose them while writing the lesson:
+Claude chose these while writing the lesson. The owner approved them on 2026-12-29, after the lesson was written:
 
 | Name | Value | Unit | Reason |
 | --- | --- | --- | --- |
@@ -164,6 +164,19 @@ These are **not approved yet**. Claude chose them while writing the lesson:
 | `route_reached` | 0.08 | m | The robot heads for the next corner when it is this close to one |
 | `route_facing` | 0.01 | rad | At the end, the robot turns until it faces its first direction this closely |
 | `route_stale` | 0.2 | s | Without a newer true pose for this long, the robot stops and waits. In this time it drives 0.06 m, less than `route_reached`, so it cannot miss a corner. The comparison leaves out longer gaps |
+
+These are **not approved yet**. Claude chose them while writing and reviewing the lesson:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `home_position` | 0.10 | m | The true drive must end this close to its start. Otherwise the report is about a part of the drive. A little more than `route_reached` |
+| `home_heading` | 2 | degrees | The same for the heading. `route_facing` is 0.6°, and the robot turns a little further while it stops |
+| `drive_limit` | 240 | s | Real time for one drive. It takes about 50 s, and a busy computer needs longer |
+| `compare_moved` | 0.01 | m, rad | A robot that moves or turns less than this stands still |
+| `compare_still` | 1.0 | s | The robot must stand still for this long before the comparison ends, and no `drive_route` may be running |
+| `compare_late` | 5.0 | s | So long the comparison waits for the last messages of an odometry. After that, it reports an error instead of a result |
+| `spot_turn_rate` | 1.0 | rad/s | Exercise 2: the same as `route_turn_rate` |
+| `spot_settle` | 1.0 | s | Exercise 2: time to come to rest. From `spot_turn_rate` it takes 0.33 s at `max_turn_accel` |
 
 **What the variances do not cover.** They are the same at every moment, but the error of the pose grows while the robot drives. The errors are also mostly systematic: they repeat from run to run instead of jumping around zero. And they were measured at one speed, on drives of about 6 to 11 m. Read them as rough values.
 
@@ -291,11 +304,15 @@ Measured on 2026-12-29 in the development image, with the true pose from Gazebo 
 | Zigzag, twelve short legs | 0.064, 0.065 m | 3.6, 3.6° | 0.584 m, 30.2° |
 | Figure eight around cylinder and box | 0.058, 0.060 m | 1.4, 1.5° | 0.678 m, 1.8° |
 
-On the way, the largest errors were 0.117 m and 5.0°. The finished lesson then drove the rectangle again: 0.004 to 0.011 m and 0.5 to 0.7° with the factor, 1.02 m without it. The other way round it was 0.030 m and 1.1°.
+On the way, the largest errors were 0.117 m and 5.0°. The finished lesson then drove the rectangle again: 0.004 to 0.016 m and 0.5 to 0.7° with the factor, 1.01 to 1.02 m without it. The other way round it was 0.030 m and 1.1°.
 
 **The driver needs a fresh true pose.** One drive of the lesson ended 0.210 m off, more than the limit. For some seconds the program had no new pose from Gazebo and drove past a corner, so the robot took another way with an extra turn. We do not know why the messages were missing. We cut them for 6 s on purpose and got the same kind of failure. Since then the robot stops after `route_stale`, and the same cut no longer matters.
 
 **The best factor depends on the drive.** The first plan used 0.93. It fitted one recorded drive to 0.01 m. With 0.93 really in the controller, other drives around the box and the cylinder ended 0.12 to 0.15 m and 4.4 to 8.2° off. For ten such drives, the factor with the smallest heading error lay between 0.909 and 0.930. In steady turns, on the spot or in an arc, the wheels reported 0.89 to 0.90 of the true angle. While the turn rate changed at low speed, they reported up to all of it. So every drive mixes these in its own way, and no single factor removes the whole error.
+
+**A factor from turns on the spot is too small for a route.** Exercise 2 finds 0.898. With 0.90, computed from the recorded wheel angles, the ten drives around the box and the cylinder would have ended 0.16 to 0.31 m off.
+
+**A closed route hides a mirrored way.** We swapped the two wheels in the node of the lesson on purpose. On the way, it was up to 5.2 m away from the controller, and at the end it was in the right place. So the two are compared over the whole drive.
 
 **We do not know the cause for certain.** A possible one: in a steady turn, the wide wheels may stand on their inner edges. Those are 0.25 m apart, and 0.25 / 0.28 = 0.893. We tried to measure where the wheels touch the ground, but got no contact data from the simulator.
 

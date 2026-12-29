@@ -174,4 +174,5 @@ The error that is left does not come from a wrong number. The wheels simply do n
 | `compare_odometry` keeps saying `waiting for` | A topic of the list has no messages | `ros2 topic list` shows the names. `wheel_odometry` publishes on `/<node name>/odom` |
 | It waits for `the true pose` | It runs in another Gazebo partition than the simulation | Use the same `GZ_PARTITION` in all terminals, or none |
 | `drive_route` says `no true pose from Gazebo: waiting` | Messages from Gazebo are missing for a moment. The robot stops, because it would drive past the next corner with an old pose | Wait. It goes on by itself |
+| `compare_odometry` prints no report | A `drive_route` is still running, so the drive is not over | Wait for it, or stop it with Ctrl+C |
 | `drive_route` does nothing | The simulation or the controller is not running | Start `sim.launch.py` first |

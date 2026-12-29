@@ -120,14 +120,14 @@ class Simulation:
         """Return what the launch file and its programs printed."""
         return self._log_path.read_text()
 
-    def wait(self, condition, what):
+    def wait(self, condition, what, limit=TIMEOUT_S):
         """Wait until the condition holds; fail with a clear message if it takes too long."""
-        deadline = time.monotonic() + TIMEOUT_S
+        deadline = time.monotonic() + limit
         while not condition():
             running = self._launch.poll() is None
             assert running, f'the launch file stopped before: {what}\n{self.log()}'
             waiting = time.monotonic() < deadline
-            assert waiting, f'{TIMEOUT_S:.0f} s passed without: {what}\n{self.log()}'
+            assert waiting, f'{limit:.0f} s passed without: {what}\n{self.log()}'
             self._executor.spin_once(timeout_sec=0.05)
 
     def run_for(self, seconds):
