@@ -5,7 +5,7 @@ description: The six lessons of phase 2, the checks they need, and what SLAM, AM
 
 This page plans phase 2 of the [roadmap](/physic-ai-for-everyone/project/roadmap/) before any lesson is written. The order and the tolerances come from a check that we ran first: SLAM, localization and Nav2 with `pai_bot` in the world of [lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/), without a graphics card.
 
-**Status:** planned. The maintainer approved the numbers marked **[A]** on 2026-12-28. If a lesson shows that one of them is wrong, it needs a new approval.
+**Status:** in progress. [Lesson 06](/physic-ai-for-everyone/lessons/06-odometry/) is ready, the other five are planned. The maintainer approved the numbers marked **[A]** on 2026-12-28, and new ones for lesson 06, marked **[B]**, on 2026-12-29. If a lesson shows that one of them is wrong, it needs a new approval.
 
 ## The lessons in order
 
@@ -39,20 +39,20 @@ Each lesson has an English and a Vietnamese page, `just lesson NN`, tests in `ju
 
 **The reader builds** a node that turns `/joint_states` into a pose, and a program that compares it with the true pose from Gazebo. Then they find the wheel separation that fits the turns. The controller has a parameter for it, [`wheel_separation_multiplier`](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html).
 
-**Automatic check.** Drive once around the box and the cylinder.
+**Automatic check.** Drive once around a rectangle of 3.0 m by 2.5 m. This route played no part in choosing the factor, and all its turns go to the same side.
 
 | Value | Tolerance | Measured |
 | --- | --- | --- |
-| Uncorrected wheels, position at the end | more than 0.40 m off **[A]** | 0.66 to 0.67 m |
-| Corrected with 0.93 **[A]**, position at the end | at most 0.05 m **[A]** | 0.006 to 0.008 m |
-| Corrected, heading at the end | at most 1° **[A]** | 0.2° |
+| Uncorrected wheels, position at the end | more than 0.40 m off **[A]** | 0.94 to 1.02 m |
+| Corrected with 0.92 **[B]**, position at the end | at most 0.15 m **[B]** | 0.004 to 0.029 m; on two other routes up to 0.065 m |
+| Corrected, heading at the end | at most 6° **[B]** | 0.5 to 1.1°; on two other routes up to 3.6° |
 
-We computed the corrected values afterwards, from the recorded wheel angles. The controller itself has not run with 0.93 yet. We also chose 0.93 on the same path on which we tested it, so the lesson must test it on another path.
+**What changed.** The plan first said 0.93, 0.05 m and 1°. We had computed that from recorded wheel angles, on the same drive on which we chose 0.93. When the controller really ran with 0.93, other drives ended 0.12 to 0.15 m and 4.4 to 8.2° off. The right factor depends on the drive, so one factor cannot remove the whole error. The [design note](/physic-ai-for-everyone/project/pai-bot-design/#what-the-odometry-showed) has the measurements.
 
 **Exercises.**
 
 1. Drive the path in the other direction. Predict first on which side of the start the wheels will place the robot.
-2. Find the factor again, but only from turns on the spot. Compare it with 0.93 and explain the difference. (8 to 11 % too little means about 0.90 to 0.93.)
+2. Find the factor again, but only from turns on the spot. Compare it with 0.92 and explain the difference.
 
 **Needs** the wheel angles and the controller of lesson 04, and frames from lesson 02.
 
@@ -64,7 +64,7 @@ We computed the corrected values afterwards, from the recorded wheel angles. The
 
 The gyroscope gets a bias of 0.01 rad/s **[A]**. Gazebo [picks its sign at random](https://github.com/gazebosim/gz-sensors/blob/gz-sensors8/src/GaussianNoiseModel.cc), so nobody can write the correction into a file.
 
-**Automatic check.** The same path as in lesson 06.
+**Automatic check.** The same path as in lesson 06. The numbers below are from the path around the box and the cylinder, and the controller had no correction of the wheel separation then. Lesson 07 measures them again, with 0.92 in the controller. Until then the tolerances are a target.
 
 | Value | Tolerance | Measured |
 | --- | --- | --- |
@@ -177,7 +177,7 @@ We have not run a tree of our own yet. The standard tree ran in every goal of th
 
 ## What we measured
 
-On 2026-12-28, in a container with two processor cores and at most 3 GB of memory, without a graphics card. Every run of a series is in the table. The program that measured is not in the repository yet. The path is about 8 m long and goes once around the box and the cylinder.
+On 2026-12-28, before lesson 06 corrected the controller, in a container with two processor cores and at most 3 GB of memory, without a graphics card. Every run of a series is in the table. The program that measured is not in the repository yet. The path is about 8 m long and goes once around the box and the cylinder.
 
 **Odometry on the path.** Error at the end:
 

@@ -5,7 +5,7 @@ description: Sáu bài của giai đoạn 2, các phép kiểm tra cần có, v�
 
 Trang này lên kế hoạch cho giai đoạn 2 của [lộ trình](/physic-ai-for-everyone/vi/project/roadmap/) trước khi viết bài nào. Thứ tự bài và các dung sai lấy từ một lần kiểm tra làm trước: SLAM, định vị và Nav2 với `pai_bot` trong thế giới của [bài 05](/physic-ai-for-everyone/vi/lessons/05-simulated-sensors/), không có card đồ họa.
 
-**Trạng thái:** đã lên kế hoạch. Người phụ trách dự án đã duyệt các con số có dấu **[A]** ngày 2026-12-28. Nếu bài học cho thấy số nào sai thì phải duyệt lại số đó.
+**Trạng thái:** đang làm. [Bài 06](/physic-ai-for-everyone/vi/lessons/06-odometry/) đã có, năm bài còn lại đã lên kế hoạch. Người phụ trách dự án đã duyệt các con số có dấu **[A]** ngày 2026-12-28, và các con số mới cho bài 06, có dấu **[B]**, ngày 2026-12-29. Nếu bài học cho thấy số nào sai thì phải duyệt lại số đó.
 
 ## Các bài theo thứ tự
 
@@ -39,20 +39,20 @@ Mỗi bài có trang tiếng Anh và tiếng Việt, `just lesson NN`, test tron
 
 **Người học làm** một node biến `/joint_states` thành vị trí và hướng, và một chương trình so sánh kết quả với vị trí thật từ Gazebo. Sau đó họ tìm khoảng cách bánh xe khớp với các lần quay. Controller có sẵn tham số cho việc này, [`wheel_separation_multiplier`](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html).
 
-**Kiểm tra tự động.** Chạy một vòng quanh cái hộp và hình trụ.
+**Kiểm tra tự động.** Chạy một vòng quanh hình chữ nhật 3.0 m x 2.5 m. Đường này không góp phần chọn ra hệ số, và mọi lần rẽ đều về cùng một phía.
 
 | Giá trị | Dung sai | Đo được |
 | --- | --- | --- |
-| Bánh xe chưa hiệu chỉnh, vị trí ở cuối | lệch hơn 0.40 m **[A]** | 0.66 đến 0.67 m |
-| Hiệu chỉnh với 0.93 **[A]**, vị trí ở cuối | tối đa 0.05 m **[A]** | 0.006 đến 0.008 m |
-| Đã hiệu chỉnh, hướng ở cuối | tối đa 1° **[A]** | 0.2° |
+| Bánh xe chưa hiệu chỉnh, vị trí ở cuối | lệch hơn 0.40 m **[A]** | 0.94 đến 1.02 m |
+| Hiệu chỉnh với 0.92 **[B]**, vị trí ở cuối | tối đa 0.15 m **[B]** | 0.004 đến 0.029 m; trên hai đường khác tới 0.065 m |
+| Đã hiệu chỉnh, hướng ở cuối | tối đa 6° **[B]** | 0.5 đến 1.1°; trên hai đường khác tới 3.6° |
 
-Các giá trị đã hiệu chỉnh được tính sau, từ góc bánh xe đã ghi lại. Bản thân controller chưa chạy với 0.93. Số 0.93 cũng được chọn trên chính đường chạy dùng để kiểm tra, nên bài học phải kiểm tra nó trên một đường khác.
+**Điều đã thay đổi.** Kế hoạch ban đầu ghi 0.93, 0.05 m và 1°. Các số đó được tính từ góc bánh xe đã ghi lại, trên chính lần chạy dùng để chọn 0.93. Khi controller chạy thật với 0.93, các lần chạy khác kết thúc lệch 0.12 đến 0.15 m và 4.4 đến 8.2°. Hệ số đúng phụ thuộc vào đường chạy, nên một hệ số không xóa được toàn bộ sai số. [Bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/#what-the-odometry-showed) (tiếng Anh) có các kết quả đo.
 
 **Bài tập.**
 
 1. Chạy đường này theo chiều ngược lại. Dự đoán trước xem bánh xe sẽ đặt robot ở phía nào của điểm xuất phát.
-2. Tìm lại hệ số, nhưng chỉ từ các lần quay tại chỗ. So sánh với 0.93 và giải thích chỗ khác nhau. (Báo thiếu 8 đến 11 % nghĩa là khoảng 0.90 đến 0.93.)
+2. Tìm lại hệ số, nhưng chỉ từ các lần quay tại chỗ. So sánh với 0.92 và giải thích chỗ khác nhau.
 
 **Cần có** góc bánh xe và controller của bài 04, và các frame của bài 02.
 
@@ -64,7 +64,7 @@ Các giá trị đã hiệu chỉnh được tính sau, từ góc bánh xe đã 
 
 Gyroscope được thêm bias 0.01 rad/s **[A]**. Gazebo [chọn dấu của nó một cách ngẫu nhiên](https://github.com/gazebosim/gz-sensors/blob/gz-sensors8/src/GaussianNoiseModel.cc), nên không ai có thể ghi sẵn phần sửa vào file.
 
-**Kiểm tra tự động.** Cùng đường chạy với bài 06.
+**Kiểm tra tự động.** Cùng đường chạy với bài 06. Các số dưới đây đo trên đường quanh cái hộp và hình trụ, khi controller chưa được hiệu chỉnh khoảng cách bánh xe. Bài 07 sẽ đo lại chúng, với 0.92 trong controller. Từ giờ đến lúc đó, các dung sai là mục tiêu.
 
 | Giá trị | Dung sai | Đo được |
 | --- | --- | --- |

@@ -1,0 +1,180 @@
+---
+title: 'Bài 06: Odometry và sai số của nó'
+description: Tính vị trí và hướng của robot từ góc bánh xe, so với giá trị thật trong mô phỏng, hiệu chỉnh các lần quay bằng một hệ số, và thấy vì sao như vậy chưa đủ.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import math from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/odometry.py?raw';
+import node from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/wheel_odometry.py?raw';
+import compare from '../../../../../../ros2_ws/src/pai_bringup/pai_bringup/compare_odometry.py?raw';
+import controllers from '../../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
+
+**Sau bài này bạn có thể** tính vị trí và hướng của robot từ góc quay của hai bánh xe, đo xem kết quả đó sai bao nhiêu, hiệu chỉnh các lần quay bằng một hệ số, và giải thích vì sao một hệ số không xóa được toàn bộ sai số.
+
+**Bạn cần** học xong [Bài 02](/physic-ai-for-everyone/vi/lessons/02-tf2/), [Bài 04](/physic-ai-for-everyone/vi/lessons/04-gazebo-world/) và [Bài 05](/physic-ai-for-everyone/vi/lessons/05-simulated-sensors/). Không cần GPU, cũng không cần màn hình.
+
+## Lý thuyết
+
+**Odometry.** Pose là vị trí cùng với hướng. Odometry tìm pose bằng cách cộng dồn các chuyển động nhỏ. Ở đây các chuyển động đó lấy từ bánh xe: `/joint_states` cho biết mỗi bánh đã quay bao nhiêu ([JointState](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/JointState.msg)).
+
+**Từ hai bánh xe đến một chuyển động.** Trong một khoảng thời gian ngắn, mỗi bánh lăn một đoạn ngắn: góc quay nhân với bán kính. Từ hai đoạn đó ta có hai con số ([ros2_control](https://control.ros.org/jazzy/doc/ros2_controllers/doc/mobile_robot_kinematics.html)):
+
+```text
+đi tới = (trái + phải) / 2
+quay   = (phải - trái) / khoảng cách hai bánh
+```
+
+Xoay hướng đi một chút, tiến tới một chút, và lặp lại 100 lần mỗi giây. Chỉ có vậy.
+
+**Frame `odom`.** Kết quả là pose của `base_link` trong một frame tên là `odom`, bắt đầu ở nơi robot bắt đầu. [REP-105](https://www.ros.org/reps/rep-0105.html) nói hai điều về nó. Pose thay đổi mượt và không bao giờ nhảy. Và nó có thể trôi không giới hạn.
+
+**Vì sao nó trôi.** Bánh xe chỉ báo các thay đổi. Không có gì cho robot biết nó đang ở đâu trong thế giới, nên không có gì sửa lại một lỗi đã xảy ra. Lỗi đó nằm lại trong pose, và lỗi tiếp theo chồng lên.
+
+**Vì sao các lần quay quan trọng nhất.** Hướng bị sai lúc đầu trông không có gì đáng ngại. Nhưng mỗi mét đi sau đó đều đi sai hướng. Robot trong bài này đo các đoạn thẳng gần như hoàn hảo, vậy mà cuối cùng vẫn lệch một mét.
+
+**Sai số của chúng ta từ đâu ra.** Công thức cần khoảng cách giữa hai điểm mà bánh xe chạm đất. Controller lấy 0.28 m, từ giữa bánh này đến giữa bánh kia. Nhưng bánh xe mô phỏng rộng 0.03 m, và robot quay nhiều hơn mức mà khoảng cách này cho ra. Một lý do có thể là khi quay, bánh xe tì lên mép trong, mà hai mép trong thì gần nhau hơn. Chúng tôi chưa xác nhận được điều này.
+
+**Một hệ số.** Controller có sẵn thiết lập cho việc này, [`wheel_separation_multiplier`](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html). Nó nhân với khoảng cách hai bánh. Giá trị nhỏ hơn 1 làm mọi góc quay tính ra lớn hơn. Controller dùng nó theo cả hai chiều: khi tính pose từ bánh xe, và khi tính tốc độ bánh xe từ một lệnh.
+
+**Một hệ số là chưa đủ.** Giá trị tốt nhất phụ thuộc vào đường chạy. Với mười lần chạy quanh cái hộp và hình trụ, nó nằm trong khoảng 0.909 đến 0.930. Khi robot quay đều, nó vào khoảng 0.89 đến 0.90. Chúng ta dùng 0.92, một giá trị dung hòa. Nó xóa phần lớn sai số, và một phần vẫn còn. [Bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/#what-the-odometry-showed) (tiếng Anh) có đủ các kết quả đo.
+
+**Kiểm tra trên một đường khác.** Giá trị đầu tiên của chúng tôi là 0.93. Nó khớp với một lần chạy đến 0.01 m, vì nó được chọn trên chính lần chạy đó. Trên các lần chạy khác, robot lệch tới 0.15 m và 8°. Một hệ số chỉ đáng tin khi nó đúng trên đường chạy không dùng để chọn nó. Vì vậy bài này chạy một đường không góp phần chọn ra số 0.92.
+
+## Thuật ngữ
+
+| Thuật ngữ | Ý nghĩa |
+| --- | --- |
+| Pose | Vị trí và hướng |
+| Odometry | Pose tìm được bằng cách cộng dồn các chuyển động nhỏ |
+| Heading, yaw | Hướng mà robot đang nhìn |
+| Wheel separation | Khoảng cách giữa hai bánh dẫn động |
+| Drift (trôi) | Sai số tích lại trong khi robot di chuyển |
+| `odom` | Frame mà odometry dùng để cho biết pose |
+| Giá trị thật (truth) | Pose thật. Chỉ trình mô phỏng biết nó |
+| Hiệu chỉnh (calibration) | Đo xem robot khác với các con số của nó ra sao, rồi sửa các con số đó |
+| Covariance | Các con số trong message cho biết nên tin pose và vận tốc đến mức nào |
+
+## Giải thích dễ hiểu
+
+Hãy đi qua một hội trường tối và đếm bước chân. "Mười bước tới, rẽ trái, năm bước tới." Trong đầu bạn vẽ ra chỗ mình đang đứng. Đó là odometry.
+
+Các bước chân của bạn đều nhau, nên độ dài không sai. Nhưng bạn nghĩ mình đã quay một góc vuông, còn thật ra bạn quay nhiều hơn một chút. Bạn không nhận ra. Bạn đi tiếp, theo một hướng khác với hướng trong đầu. Sau bốn góc rẽ, bạn tin rằng mình đang đứng cạnh cửa, và tay bạn chạm vào tường.
+
+Bây giờ một người bạn bật đèn lên quan sát và nói: "Lần nào cậu cũng quay nhiều hơn cậu nghĩ một chút." Từ đó, bạn sửa mỗi lần quay cùng một lượng. Đó là hệ số. Nó giúp được nhiều. Nhưng không phải lần nào bạn cũng quay giống nhau: có lúc chậm rãi tại chỗ, có lúc nhanh trong khi đang bước. Một cách sửa cho mọi lần quay thì đúng về trung bình, và không bao giờ đúng hẳn.
+
+Người bạn có đèn đó là Gazebo. Robot thật không có người bạn này. Vì vậy chúng ta đo ở đây, nơi còn đo được.
+
+## Thực hành
+
+### 1. Chạy bài hoàn chỉnh
+
+```bash
+just lesson 06
+```
+
+Bạn sẽ thấy:
+
+```text
+--- 1/5 the controller works, and says how good its odometry is
+/diff_drive_controller/odom: the covariances of pose and twist are not 0
+--- 2/5 two copies of our own node, without and with the factor
+all three odometries and the true pose arrive
+--- 3/5 drive around a rectangle of 3.0 m by 2.5 m (about 50 s)
+truth                        x  -0.028 m  y  -0.002 m  heading    0.5 deg
+/uncorrected/odom            x  -0.896 m  y  -0.534 m  heading  -27.7 deg  off at the end: 1.019 m 28.2 deg  at most: 1.019 m 28.4 deg
+/corrected/odom              x  -0.022 m  y   0.004 m  heading    1.2 deg  off at the end: 0.009 m 0.7 deg  at most: 0.040 m 2.4 deg
+/diff_drive_controller/odom  x  -0.022 m  y   0.004 m  heading    1.2 deg  off at the end: 0.009 m 0.7 deg  at most: 0.040 m 2.4 deg
+/uncorrected/odom and /corrected/odom: at most 1.046 m apart
+/uncorrected/odom and /diff_drive_controller/odom: at most 1.046 m apart
+/corrected/odom and /diff_drive_controller/odom: at most 0.000 m apart
+--- 4/5 how far is each one off?
+without the factor: 1.019 m off, more than 0.40 m
+the controller, with the factor: 0.009 m and 0.7 degrees off
+our own node and the controller: never more than 0.000 m apart
+--- 5/5 stop
+no Gazebo process is left
+PASS: lesson 06
+```
+
+Các chữ số cuối thay đổi sau mỗi lần chạy.
+
+### 2. Phần tính toán
+
+Đây là Python thuần, nên có thể test mà không cần robot:
+
+<Code code={math} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/odometry.py" />
+
+`advance` là công thức ở trên. `seen_from` dời điểm 0 về nơi bắt đầu một lần chạy, giống `invert` ở bài 02. Nhờ vậy ta so được hai pose tính từ hai nơi khác nhau.
+
+### 3. Node
+
+<Code code={node} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/wheel_odometry.py" />
+
+Hãy tìm những điều sau:
+
+- **Kích thước bánh xe chỉ nằm ở một nơi.** Node đọc nó từ bản mô tả robot. Message đó được gửi trước khi node khởi động, nên subscription xin lại message cũ bằng [transient local](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html).
+- **Joint được tìm theo tên.** Thứ tự của chúng trong message không cố định.
+- **Node không phát transform.** Controller đã phát `odom` → `base_link`, và một frame chỉ có thể có một frame cha.
+
+### 4. So với giá trị thật
+
+<Code code={compare} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/compare_odometry.py" />
+
+Nó nghe Gazebo trực tiếp, không đi qua ROS 2 ([Gazebo Transport](https://gazebosim.org/api/transport/13/python.html)). Các pose được so tại cùng một thời điểm mô phỏng. Nếu không, một message đến trễ sẽ trông như một sai số.
+
+Nó cũng so các topic với nhau, trên toàn bộ đường chạy. Chỉ nhìn điểm cuối thì dễ bị đánh lừa, vì đường chạy khép kín. Khi chúng tôi cố ý đổi chỗ hai bánh xe trong node, đường mà nó tính ra là ảnh soi gương, có lúc lệch tới 5 m, vậy mà vẫn kết thúc đúng chỗ.
+
+Hãy tự chạy thử. Khởi động mô phỏng:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sim.launch.py
+```
+
+Sau đó, trong ba terminal nữa, mỗi terminal đều chạy `source ros2_ws/install/setup.bash` trước:
+
+```bash
+ros2 run pai_bringup wheel_odometry
+ros2 run pai_bringup compare_odometry --ros-args -p topics:="['/wheel_odometry/odom', '/diff_drive_controller/odom']"
+ros2 run pai_bringup drive_route
+```
+
+Chờ dòng `watching: drive now` rồi mới chạy lệnh cuối. `drive_route` lái robot theo pose thật. Odometry là thứ ta đang kiểm tra, nên nó không được lái. Nếu để nó lái, mỗi pose sai sẽ dẫn robot đi một đường khác.
+
+Ở đây node của chúng ta chạy không có hệ số. Nó tin rằng robot quay ít hơn thực tế, khoảng 332° thay vì 360°. Mọi lần rẽ đều sang trái, nên nó đặt robot ở bên phải điểm xuất phát.
+
+### 5. Thiết lập của controller
+
+<Code code={controllers} lang="yaml" title="ros2_ws/src/pai_bringup/config/controllers.yaml" />
+
+`wheel_separation_multiplier` chính là hệ số. Khởi động lại node của chúng ta với `-p separation_factor:=0.92`, và nó cho cùng một pose với controller.
+
+Hai dòng có chữ `covariance` cho các chương trình khác biết nên tin odometry này đến mức nào. Mặc định chúng bằng 0. Các giá trị của chúng ta là số ước chừng từ sáu lần chạy. [Bản ghi thiết kế](/physic-ai-for-everyone/project/pai-bot-design/#chosen-numbers-for-the-odometry) (tiếng Anh) cho biết chúng từ đâu ra và chưa bao gồm những gì. Một bài sau sẽ dùng đến chúng.
+
+### 6. Chạy test
+
+```bash
+just test
+```
+
+Phần tính toán được test với bánh xe tự tạo: đi thẳng, quay tại chỗ, một phần tư đường tròn. Sau đó mô phỏng chạy, và các test cho robot đi quanh hình chữ nhật theo cả hai chiều.
+
+### Bài tập
+
+Có hai bài tập trong `lessons/06-odometry/exercises.md`, lời giải ở `solutions.md`.
+
+## Tiếp theo
+
+Phần sai số còn lại không đến từ một con số sai. Đơn giản là bánh xe không biết chính xác robot đã quay bao nhiêu. Bài 07 thêm một cảm biến thứ hai, cảm nhận được chính chuyển động quay: gyroscope của [bài 05](/physic-ai-for-everyone/vi/lessons/05-simulated-sensors/).
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `compare_odometry` cứ báo `waiting for` | Một topic trong danh sách không có message | `ros2 topic list` cho biết các tên. `wheel_odometry` phát trên `/<tên node>/odom` |
+| Nó chờ `the true pose` | Nó chạy trong một Gazebo partition khác với mô phỏng | Dùng cùng một `GZ_PARTITION` ở mọi terminal, hoặc không đặt ở đâu cả |
+| `drive_route` báo `no true pose from Gazebo: waiting` | Message từ Gazebo bị thiếu trong chốc lát. Robot dừng lại, vì với một pose cũ nó sẽ chạy quá góc rẽ tiếp theo | Hãy chờ. Nó tự chạy tiếp |
+| `compare_odometry` không in kết quả | Một `drive_route` vẫn đang chạy, nên lần chạy chưa kết thúc | Chờ nó xong. Có thể dừng nó bằng Ctrl+C, nhưng khi đó kết quả chỉ tính cho phần robot đã đi |
+| `compare_odometry` dừng với lỗi `no complete comparison` | Các message cuối của một odometry không tới | Kiểm tra node của nó còn chạy không, rồi cho robot chạy lại |
+| `spot_factor` dừng với lỗi `no true pose from Gazebo … start again` | Một phần của vòng quay không được đo | Chạy lại nó |
+| `drive_route` không làm gì | Mô phỏng hoặc controller chưa chạy | Khởi động `sim.launch.py` trước |

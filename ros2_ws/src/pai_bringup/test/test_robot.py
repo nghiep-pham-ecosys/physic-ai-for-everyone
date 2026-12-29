@@ -89,7 +89,16 @@ def test_the_wheel_size_has_one_home(urdf, drive):
     approved = note_numbers('Approved numbers')
     assert wheel_size(urdf) == pytest.approx(
         (approved['wheel_radius'], approved['wheel_separation']))
-    assert not [name for name in drive if name.startswith('wheel_')]
+    assert not {'wheel_radius', 'wheel_separation'} & set(drive)
+
+
+def test_the_odometry_settings_are_those_of_the_note(drive):
+    n = note_numbers('Chosen numbers for the odometry')
+    xy, yaw, other = n['pose_variance_xy'], n['pose_variance_yaw'], n['other_variance']
+    assert drive['wheel_separation_multiplier'] == n['separation_factor']
+    assert drive['pose_covariance_diagonal'] == [xy, xy, other, other, other, yaw]
+    assert drive['twist_covariance_diagonal'] == [
+        n['twist_variance_x'], other, other, other, other, n['twist_variance_yaw']]
 
 
 @pytest.mark.parametrize('old, new, message', [

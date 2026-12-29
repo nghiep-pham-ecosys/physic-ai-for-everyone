@@ -17,11 +17,18 @@ diff_drive_controller:
   ros__parameters:
     left_wheel_names: [left_wheel_joint]
     right_wheel_names: [right_wheel_joint]
+    # pai_bot turns as if its wheels stood closer together. Lesson 06 measures this factor.
+    wheel_separation_multiplier: 0.92
 
     base_frame_id: base_link
     odom_frame_id: odom
     publish_rate: 50.0  # Hz, odometry
     cmd_vel_timeout: 0.5
+
+    # How far to trust the odometry. Rough values, measured in this simulation only.
+    # x, y, z, roll, pitch, yaw; then the speeds in the same order.
+    pose_covariance_diagonal: [0.0011, 0.0011, 0.000001, 0.000001, 0.000001, 0.0010]
+    twist_covariance_diagonal: [0.0001, 0.000001, 0.000001, 0.000001, 0.000001, 0.0011]
 
     linear.x.max_velocity: 0.5
     linear.x.min_velocity: -0.5

@@ -110,8 +110,7 @@ def test_a_positive_turn_goes_left(sim):
     poses = sim.drive(0.0, 1.0, 1.0)
     turned = poses[-1].yaw - start.yaw
     assert 0.8 < turned < math.pi
-    # The simulated wheels touch the ground across their width, so the robot turns about a
-    # tenth further than its wheels suggest. See the design note.
+    # One factor corrects the turns only roughly. Lesson 06 checks how well.
     assert turned == pytest.approx(sim.odometry[-1].yaw - believed.yaw, rel=0.2)
     assert max(abs(pose.pitch) for pose in poses) < math.radians(0.1)
     # Turn back, so that the next tests can drive along x again.

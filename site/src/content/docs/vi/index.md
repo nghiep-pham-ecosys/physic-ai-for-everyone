@@ -12,4 +12,8 @@ Giai đoạn 1 (Thân robot) đang làm. Cả năm bài học đã có:
 - [Bài 04: pai_bot trong thế giới Gazebo](/physic-ai-for-everyone/vi/lessons/04-gazebo-world/)
 - [Bài 05: Cảm biến mô phỏng: IMU và lidar 2D](/physic-ai-for-everyone/vi/lessons/05-simulated-sensors/)
 
-Tiếp theo là giai đoạn 2, điều hướng, hiện chưa bắt đầu. Trang [Lộ trình](/physic-ai-for-everyone/vi/project/roadmap/) cho biết mọi giai đoạn.
+Giai đoạn 2 (Điều hướng) đã bắt đầu:
+
+- [Bài 06: Odometry và sai số của nó](/physic-ai-for-everyone/vi/lessons/06-odometry/)
+
+Trang [Lộ trình](/physic-ai-for-everyone/vi/project/roadmap/) cho biết mọi giai đoạn.

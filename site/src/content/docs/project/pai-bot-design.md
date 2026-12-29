@@ -5,7 +5,7 @@ description: Every number of the course robot, where it comes from, and the chec
 
 This note holds every number of `pai_bot`, the course robot, and of the world it drives in. The description in `ros2_ws/src/pai_description/urdf/pai_bot.urdf.xacro` uses these numbers and no others. So do the world, the controllers, the friction and the sensors in `ros2_ws/src/pai_bringup`. `just test` compares the files with this note and fails if they differ.
 
-[Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/) builds the robot from this note. [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/) builds the world and drives the robot in it. [Lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/) adds the sensors.
+[Lesson 03](/physic-ai-for-everyone/lessons/03-robot-description/) builds the robot from this note. [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/) builds the world and drives the robot in it. [Lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/) adds the sensors. [Lesson 06](/physic-ai-for-everyone/lessons/06-odometry/) corrects the odometry.
 
 Units are meters and kilograms. Frames follow [REP-103](https://www.ros.org/reps/rep-0103.html): x forward, y left, z up. The origin is `base_link`, halfway between the centers of the two drive wheels.
 
@@ -127,6 +127,59 @@ The controller changes the wheel speed 100 times per second. The simulated wheel
 
 At 100 Hz it looks at the same moment of every control step. In a test that moment was always between two jerks, and the robot reached full speed while its accelerometer showed zero. With 0.007 s, the measurements fall on each millisecond of the control step in turn. Single values then jump, but their average is right.
 
+## Chosen numbers for the odometry
+
+Claude worked these out for lesson 06. They describe the simulated robot on a flat floor and say nothing about a real one.
+
+The owner approved the numbers in this table on 2026-12-29:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `separation_factor` | 0.92 | - | `wheel_separation_multiplier` of the controller. A compromise: the best factor depends on the drive (see [What the odometry showed](#what-the-odometry-showed)) |
+| `corrected_position` | 0.15 | m | With the factor, the largest position error at the end of the test drive. Fixed before we drove with 0.92 |
+| `corrected_heading` | 6 | degrees | The same for the heading |
+| `pose_variance_xy` | 0.0011 | m² | Position, along x and along y. Mean squared error over six drives; its root is 0.033 m |
+| `pose_variance_yaw` | 0.0010 | rad² | Heading, from the same drives; its root is 0.032 rad |
+| `twist_variance_x` | 0.0001 | m²/s² | Forward speed. Measured 0.000091, rounded up |
+| `twist_variance_yaw` | 0.0011 | rad²/s² | Turn rate; its root is 0.033 rad/s |
+| `other_variance` | 0.000001 | m², rad² and the same per s² | Height, tilt, sideways speed and their rates. Not a fit: the tests of lesson 04 hold height and tilt to 0.001 |
+
+These come from the approved plan of phase 2 and from the task of lesson 06:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `uncorrected_position` | 0.40 | m | Without the factor, the test drive must end further off than this. Otherwise it would not show the problem |
+| `same_position` | 0.01 | m | Largest distance between the node of the lesson and the controller, with the same factor. At the end, and also on the way: the route is closed, so a node that mirrors the way would end in the right place too |
+
+Claude chose these while writing the lesson. The owner approved them on 2026-12-29, after the lesson was written:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `route_length` | 3.0 | m | The test drive is a rectangle to the left and behind the start, clear of all obstacles. This is its side along x |
+| `route_width` | 2.5 | m | Its side along y. All turns go to the same side, so their errors add up |
+| `route_shift` | 0.3 | m | Driven the other way round, the first corner would be exactly behind the robot, and chance would decide which way it turns. This far to the right, it always turns right |
+| `route_speed` | 0.30 | m/s | The speed of the earlier checks, well below `max_speed` |
+| `route_turn_rate` | 1.0 | rad/s | Below `max_turn_rate`, so that the limits of the controller do not matter |
+| `route_gain` | 2.0 | 1/s | Turn rate for each radian of heading error |
+| `route_reached` | 0.08 | m | The robot heads for the next corner when it is this close to one |
+| `route_facing` | 0.01 | rad | At the end, the robot turns until it faces its first direction this closely |
+| `route_stale` | 0.2 | s | Without a newer true pose for this long, the robot stops and waits. In this time it drives 0.06 m, less than `route_reached`, so it cannot miss a corner. The comparison leaves out longer gaps |
+
+Claude chose these while writing and reviewing the lesson. The owner approved them on 2026-12-29:
+
+| Name | Value | Unit | Reason |
+| --- | --- | --- | --- |
+| `home_position` | 0.10 | m | The true drive must end this close to its start. Otherwise the report is about a part of the drive. A little more than `route_reached` |
+| `home_heading` | 2 | degrees | The same for the heading. `route_facing` is 0.6°, and the robot turns a little further while it stops |
+| `drive_limit` | 240 | s | Real time for one drive. It takes about 50 s, and a busy computer needs longer |
+| `compare_moved` | 0.01 | m, rad | A robot that moves or turns less than this stands still |
+| `compare_still` | 1.0 | s | The robot must stand still for this long before the comparison ends, and no `drive_route` may be running |
+| `compare_late` | 5.0 | s | So long the comparison waits for the last messages of an odometry. After that, it reports an error instead of a result |
+| `spot_turn_rate` | 1.0 | rad/s | Exercise 2: the same as `route_turn_rate` |
+| `spot_settle` | 1.0 | s | Exercise 2: time to come to rest. From `spot_turn_rate` it takes 0.33 s at `max_turn_accel` |
+
+**What the variances do not cover.** They are the same at every moment, but the error of the pose grows while the robot drives. The errors are also mostly systematic: they repeat from run to run instead of jumping around zero. And they were measured at one speed, on drives of about 6 to 11 m. Read them as rough values.
+
 ## Frames
 
 - **`base_link` is on the wheel axis.** [REP-105](https://www.ros.org/reps/rep-0105.html) allows any place on the base. A robot with two drive wheels turns about a point on this axis, so the wheels and the odometry are simplest from here.
@@ -237,7 +290,33 @@ These were measured once:
 
   The caster starts to lift between 4.4 and 4.8 m/s². The calculation says 4.58 m/s². From 0.50 m/s the robot fell back on its caster each time.
 - **The caster friction works.** With wheels that have no grip, and gravity tilted by 5°, the robot slid at 0.823 m/s². The calculation, with 32 % of the weight on the caster, gives 0.824 m/s². With a caster friction of 0.05 it was 0.698 m/s² against 0.699 m/s².
-- **The robot turns further than its odometry says.** Turning on the spot, the true angle was 8 to 11 % larger than the angle from the wheels. With wheels only 0.002 m thick, the two were equal. The controller assumes that each wheel touches the ground at its center, and a wide wheel does not have to. Driving straight is not affected: after 1 m the two differ by less than 0.001 m. The turn error matters for the odometry lessons in P2.
+- **The robot turns further than its odometry says.** Turning on the spot, the true angle was 8 to 11 % larger than the angle from the wheels. With wheels only 0.002 m thick, the two were equal. The controller assumes that each wheel touches the ground at its center, and a wide wheel does not have to. Driving straight is not affected: after 1 m the two differ by less than 0.001 m. All of this was measured before the controller got its `separation_factor`. Lesson 06 corrects most of the turn error.
+
+## What the odometry showed
+
+Measured on 2026-12-29 in the development image, with the true pose from Gazebo steering the robot. `just test` repeats the drive around the rectangle and the turns on the spot.
+
+**With `separation_factor` 0.92 in the controller**, on three routes that had no part in choosing it. Error at the end:
+
+| Route | Position, two runs | Heading, two runs | Without the factor, one run |
+| --- | --- | --- | --- |
+| Rectangle, 11 m, few turns | 0.022, 0.029 m | 1.0, 1.1° | 0.944 m, 25.9° |
+| Zigzag, twelve short legs | 0.064, 0.065 m | 3.6, 3.6° | 0.584 m, 30.2° |
+| Figure eight around cylinder and box | 0.058, 0.060 m | 1.4, 1.5° | 0.678 m, 1.8° |
+
+On the way, the largest errors were 0.117 m and 5.0°. The finished lesson then drove the rectangle again: 0.004 to 0.016 m and 0.5 to 0.7° with the factor, 1.01 to 1.02 m without it. The other way round it was 0.030 m and 1.1°.
+
+**The driver needs a fresh true pose.** One drive of the lesson ended 0.210 m off, more than the limit. For some seconds the program had no new pose from Gazebo and drove past a corner, so the robot took another way with an extra turn. We do not know why the messages were missing. We cut them for 6 s on purpose and got the same kind of failure. Since then the robot stops after `route_stale`, and the same cut no longer matters.
+
+**The best factor depends on the drive.** The first plan used 0.93. It fitted one recorded drive to 0.01 m. With 0.93 really in the controller, other drives around the box and the cylinder ended 0.12 to 0.15 m and 4.4 to 8.2° off. For ten such drives, the factor with the smallest heading error lay between 0.909 and 0.930. In steady turns, on the spot or in an arc, the wheels reported 0.89 to 0.90 of the true angle. While the turn rate changed at low speed, they reported up to all of it. So every drive mixes these in its own way, and no single factor removes the whole error.
+
+**A factor from turns on the spot is too small for a route.** Exercise 2 finds 0.898. With 0.90, computed from the recorded wheel angles, the ten drives around the box and the cylinder would have ended 0.16 to 0.31 m off.
+
+**A closed route hides a mirrored way.** We swapped the two wheels in the node of the lesson on purpose. On the way, it was up to 5.2 m away from the controller, and at the end it was in the right place. So the two are compared over the whole drive.
+
+**We do not know the cause for certain.** A possible one: in a steady turn, the wide wheels may stand on their inner edges. Those are 0.25 m apart, and 0.25 / 0.28 = 0.893. We tried to measure where the wheels touch the ground, but got no contact data from the simulator.
+
+**The figure eight hides the error.** Its left and right turns cancel. Without the factor, its heading was only 1.8° off at the end, and its position 0.68 m. So the test drive turns to one side only.
 
 ## What the simulated sensors showed
 
@@ -249,11 +328,11 @@ Measured on 2026-12-28 in the development image, on a processor without a graphi
 | The noise is the one that was asked for | The scatter of the ranges is `lidar_noise`. The IMU has `gyro_noise` and `accel_noise` on each axis |
 | The IMU at rest | No turning, and 9.8 m/s² upwards |
 | The accelerometer feels the drive | Acceleration, added up over time, gives the change of speed: 0.5 m/s, within 0.11 m/s on average over four changes |
-| The gyroscope is right about the turn | It agrees with the true angle. The wheels do not (see above) |
+| The gyroscope is right about the turn | It agrees with the true angle better than the wheels do |
 
 These were measured once or twice:
 
-- **Three answers for one turn.** After 1 rad/s for 2 s, the wheels said 1.980 rad, the gyroscope 2.172 rad, and Gazebo 2.173 rad.
+- **Three answers for one turn.** Before lesson 06 corrected the controller: after 1 rad/s for 2 s, the wheels said 1.980 rad, the gyroscope 2.172 rad, and Gazebo 2.173 rad.
 - **The ranges have a small error besides the noise.** Gazebo reads them from an image. Averaged over 40 scans, rays that hit a surface squarely were off by less than 0.01 m. Rays that graze the far end of the wall were off by up to 0.03 m.
 - **The jerks make the accelerometer inexact.** In 48 changes of speed by 0.5 m/s, the added acceleration was off by 0.044 m/s (standard deviation) and by 0.12 m/s at most. The IMU noise alone would give about 0.004 m/s.
 - **Very close obstacles disappear.** A block 0.08 m ahead of the lidar gave `-inf`, as [REP-117](https://www.ros.org/reps/rep-0117.html) asks. At 0.03 m, where the robot touches it, most rays gave `inf`, as if the way were free. A program must not rely on `-inf` to notice a contact.
