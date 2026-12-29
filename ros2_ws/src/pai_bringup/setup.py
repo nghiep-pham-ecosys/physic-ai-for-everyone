@@ -44,9 +44,13 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'compare_odometry = pai_bringup.compare_odometry:main',
             'drive_distance = pai_bringup.drive_distance:main',
+            'drive_route = pai_bringup.drive_route:main',
             'nearest_obstacle = pai_bringup.nearest_obstacle:main',
             'obstacle_in_base = pai_bringup.obstacle_in_base:main',
+            'spot_factor = pai_bringup.spot_factor:main',
+            'wheel_odometry = pai_bringup.wheel_odometry:main',
         ],
     },
 )
