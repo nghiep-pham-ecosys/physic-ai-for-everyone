@@ -12,4 +12,8 @@ Phase 1 (Robot Body) is in progress. Its five lessons are ready:
 - [Lesson 04: pai_bot in a Gazebo world](/physic-ai-for-everyone/lessons/04-gazebo-world/)
 - [Lesson 05: Simulated sensors: IMU and 2D lidar](/physic-ai-for-everyone/lessons/05-simulated-sensors/)
 
-Next is phase 2, navigation, which has not started. The [Roadmap](/physic-ai-for-everyone/project/roadmap/) shows every phase.
+Phase 2 (Navigation) has started:
+
+- [Lesson 06: Odometry and its error](/physic-ai-for-everyone/lessons/06-odometry/)
+
+The [Roadmap](/physic-ai-for-everyone/project/roadmap/) shows every phase.

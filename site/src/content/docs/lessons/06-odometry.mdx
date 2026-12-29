@@ -1,0 +1,177 @@
+---
+title: 'Lesson 06: Odometry and its error'
+description: Compute the pose of a robot from its wheel angles, compare it with the simulated truth, correct the turns with one factor, and see why that is not enough.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import math from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/odometry.py?raw';
+import node from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/wheel_odometry.py?raw';
+import compare from '../../../../../ros2_ws/src/pai_bringup/pai_bringup/compare_odometry.py?raw';
+import controllers from '../../../../../ros2_ws/src/pai_bringup/config/controllers.yaml?raw';
+
+**After this lesson you can** compute the pose of a robot from the angles of its wheels, measure how wrong that pose is, correct the turns with one factor, and explain why one factor cannot remove the whole error.
+
+**You need** [Lesson 02](/physic-ai-for-everyone/lessons/02-tf2/), [Lesson 04](/physic-ai-for-everyone/lessons/04-gazebo-world/) and [Lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/). No GPU and no display.
+
+## Theory
+
+**Odometry.** A pose is a position and a heading. Odometry finds the pose by adding up small movements. Here the movements come from the wheels: `/joint_states` says how far each wheel has turned ([JointState](https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/JointState.msg)).
+
+**From two wheels to one movement.** In a short time, each wheel rolls a short way: its angle times its radius. From the two ways follow two numbers ([ros2_control](https://control.ros.org/jazzy/doc/ros2_controllers/doc/mobile_robot_kinematics.html)):
+
+```text
+forward = (left + right) / 2
+turn    = (right - left) / wheel separation
+```
+
+Turn the heading a little, go forward a little, and repeat that 100 times per second. That is all.
+
+**The frame `odom`.** The result is the pose of `base_link` in a frame called `odom`, which starts where the robot starts. [REP-105](https://www.ros.org/reps/rep-0105.html) says two things about it. The pose changes smoothly and never jumps. And it can drift without any bounds.
+
+**Why it drifts.** The wheels only report changes. Nothing tells the robot where it is in the world, so nothing ever takes a mistake back. It stays in the pose, and the next mistake comes on top.
+
+**Why turns matter most.** A wrong heading does not look bad at first. But every meter after it goes in the wrong direction. The robot of this lesson measures straight ways almost perfectly, and still ends one meter off.
+
+**Where our error comes from.** The formula needs the distance between the points where the wheels touch the ground. The controller takes 0.28 m, from the middle of one wheel to the middle of the other. But the simulated wheels are 0.03 m wide, and the robot turns further than this distance predicts. A possible reason is that in a turn the wheels stand on their inner edges, which are closer together. We could not confirm it.
+
+**One factor.** The controller has a setting for this, [`wheel_separation_multiplier`](https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html). It multiplies the separation. A value below 1 makes every computed turn larger. The controller uses it in both directions: to compute the pose from the wheels, and to compute the wheel speeds from a command.
+
+**One factor is not enough.** The best value depends on the drive. For ten drives around the box and the cylinder, it lay between 0.909 and 0.930. In a steady turn it is about 0.89 to 0.90. We use 0.92, a compromise. It removes most of the error, and a part stays. The [design note](/physic-ai-for-everyone/project/pai-bot-design/#what-the-odometry-showed) has all measurements.
+
+**Test on another drive.** Our first value was 0.93. It fitted one drive to 0.01 m, because it was chosen on exactly that drive. On others, the robot ended up to 0.15 m and 8° off. A factor is only worth something on a drive that did not choose it. So this lesson drives a route that played no part in choosing 0.92.
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| Pose | Position and heading |
+| Odometry | The pose, found by adding up small movements |
+| Heading, yaw | The direction in which the robot looks |
+| Wheel separation | The distance between the two drive wheels |
+| Drift | An error that builds up while the robot moves |
+| `odom` | The frame in which the odometry gives the pose |
+| Truth | The real pose. Only the simulator knows it |
+| Calibration | Measuring how a robot differs from its numbers, and correcting the numbers |
+| Covariance | Numbers in the message that say how much to trust the pose and the speed |
+
+## Plain-language explanation
+
+Walk through a dark hall and count your steps. "Ten steps ahead, turn left, five steps ahead." In your head you draw where you are. That is odometry.
+
+Your steps are even, so the lengths are fine. But you think that you turned a quarter, and in truth you turned a little more. You do not notice. You walk on, in a direction that is not the one in your head. After four corners you believe that you are next to the door, and you touch a wall.
+
+Now a friend watches with the light on and tells you: "You always turn a bit more than you think." So from now on you correct each turn by the same amount. That is the factor. It helps a lot. But you do not turn the same way every time: slowly on the spot, or quickly while walking. One correction for all turns is right on average, and never exactly right.
+
+Your friend with the light is Gazebo. A real robot does not have this friend. That is why we measure here, where we can.
+
+## Hands-on
+
+### 1. Run the finished lesson
+
+```bash
+just lesson 06
+```
+
+You should see:
+
+```text
+--- 1/5 the controller works, and says how good its odometry is
+/diff_drive_controller/odom: the covariances of pose and twist are not 0
+--- 2/5 two copies of our own node, without and with the factor
+all three odometries and the true pose arrive
+--- 3/5 drive around a rectangle of 3.0 m by 2.5 m (about 50 s)
+truth                        x  -0.028 m  y  -0.002 m  heading    0.5 deg
+/uncorrected/odom            x  -0.896 m  y  -0.534 m  heading  -27.7 deg  off at the end: 1.019 m 28.2 deg  at most: 1.019 m 28.4 deg
+/corrected/odom              x  -0.022 m  y   0.004 m  heading    1.2 deg  off at the end: 0.009 m 0.7 deg  at most: 0.040 m 2.4 deg
+/diff_drive_controller/odom  x  -0.022 m  y   0.004 m  heading    1.2 deg  off at the end: 0.009 m 0.7 deg  at most: 0.040 m 2.4 deg
+/uncorrected/odom and /corrected/odom: at most 1.046 m apart
+/uncorrected/odom and /diff_drive_controller/odom: at most 1.046 m apart
+/corrected/odom and /diff_drive_controller/odom: at most 0.000 m apart
+--- 4/5 how far is each one off?
+without the factor: 1.019 m off, more than 0.40 m
+the controller, with the factor: 0.009 m and 0.7 degrees off
+our own node and the controller: never more than 0.000 m apart
+--- 5/5 stop
+no Gazebo process is left
+PASS: lesson 06
+```
+
+The last digits change from run to run.
+
+### 2. The math
+
+It is plain Python, so it can be tested without a robot:
+
+<Code code={math} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/odometry.py" />
+
+`advance` is the formula from above. `seen_from` moves the zero to the start of a drive, like `invert` in lesson 02. It lets us compare two poses that count from different places.
+
+### 3. The node
+
+<Code code={node} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/wheel_odometry.py" />
+
+Look for these things:
+
+- **The wheel size has one home.** The node reads it from the robot description. That message was sent before the node started, so the subscription asks for the old message with [transient local](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html).
+- **Joints are looked up by name.** Their order in the message is not fixed.
+- **It publishes no transform.** The controller already sends `odom` → `base_link`, and a frame can have only one parent.
+
+### 4. Compare with the truth
+
+<Code code={compare} lang="python" title="ros2_ws/src/pai_bringup/pai_bringup/compare_odometry.py" />
+
+It hears Gazebo directly, without ROS 2 in between ([Gazebo Transport](https://gazebosim.org/api/transport/13/python.html)). Poses are compared at the same simulation time. Otherwise a late message would look like an error.
+
+It also compares the topics with each other, over the whole drive. The end alone can fool you, because the route is closed. When we swapped the two wheels in our node on purpose, its way was a mirror image, up to 5 m off, and still ended in the right place.
+
+Try it by hand. Start the simulation:
+
+```bash
+source ros2_ws/install/setup.bash
+ros2 launch pai_bringup sim.launch.py
+```
+
+Then, in three more terminals, each after `source ros2_ws/install/setup.bash`:
+
+```bash
+ros2 run pai_bringup wheel_odometry
+ros2 run pai_bringup compare_odometry --ros-args -p topics:="['/wheel_odometry/odom', '/diff_drive_controller/odom']"
+ros2 run pai_bringup drive_route
+```
+
+Wait for `watching: drive now` before you start the last one. `drive_route` steers with the true pose. The odometry is what we test, so it must not steer. If it did, every wrong pose would lead the robot along another way.
+
+Our node runs without a factor here. It believes that the robot turned less than it did, about 332° instead of 360°. All turns go to the left, so it places the robot to the right of the start.
+
+### 5. The setting of the controller
+
+<Code code={controllers} lang="yaml" title="ros2_ws/src/pai_bringup/config/controllers.yaml" />
+
+`wheel_separation_multiplier` is the factor. Restart our node with `-p separation_factor:=0.92`, and it gives the same pose as the controller.
+
+The two lines with `covariance` tell other programs how much to trust this odometry. They are 0 by default. Ours are rough values from six drives. The [design note](/physic-ai-for-everyone/project/pai-bot-design/#chosen-numbers-for-the-odometry) says where they come from and what they do not cover. A later lesson uses them.
+
+### 6. Run the tests
+
+```bash
+just test
+```
+
+The math is tested with made-up wheels: straight ahead, on the spot, a quarter circle. Then the simulation runs, and the tests drive the rectangle in both directions.
+
+### Exercises
+
+Two exercises are in `lessons/06-odometry/exercises.md`, with answers in `solutions.md`.
+
+## What comes next
+
+The error that is left does not come from a wrong number. The wheels simply do not know exactly how far the robot turned. Lesson 07 adds a second sensor that feels the turn itself: the gyroscope of [lesson 05](/physic-ai-for-everyone/lessons/05-simulated-sensors/).
+
+## Common problems
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `compare_odometry` keeps saying `waiting for` | A topic of the list has no messages | `ros2 topic list` shows the names. `wheel_odometry` publishes on `/<node name>/odom` |
+| It waits for `the true pose` | It runs in another Gazebo partition than the simulation | Use the same `GZ_PARTITION` in all terminals, or none |
+| `drive_route` says `no true pose from Gazebo: waiting` | Messages from Gazebo are missing for a moment. The robot stops, because it would drive past the next corner with an old pose | Wait. It goes on by itself |
+| `drive_route` does nothing | The simulation or the controller is not running | Start `sim.launch.py` first |

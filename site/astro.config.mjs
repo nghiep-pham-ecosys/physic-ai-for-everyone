@@ -38,6 +38,11 @@ export default defineConfig({
           ],
         },
         {
+          label: 'P2: Robot Brain: Navigation',
+          translations: { vi: 'P2: Bộ não robot: Điều hướng' },
+          items: ['lessons/06-odometry'],
+        },
+        {
           label: 'Reference',
           translations: { vi: 'Tham khảo' },
           items: ['reference/glossary'],
